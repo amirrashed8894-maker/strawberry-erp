@@ -345,10 +345,10 @@ async function makePdf(){const holder=document.createElement('div');holder.class
   const pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4',compress:true});const ps=holder.querySelectorAll('.rp');
   for(let i=0;i<ps.length;i++){const c=await html2canvas(ps[i],{scale:2,backgroundColor:'#fff',useCORS:true,logging:false});if(i)pdf.addPage();pdf.addImage(c.toDataURL('image/jpeg',0.9),'JPEG',0,0,210,297)}
   holder.remove();return pdf}
-async function share(){$('#busy').hidden=false;try{const pdf=await makePdf();const blob=pdf.output('blob'),nm=CUR.doc.file+'_'+E.dmy(E.cairoIso()).replace(/\//g,'-')+'.pdf';window.__lastPdf={name:nm,size:blob.size,pages:CUR.pages.length};
-  const file=(()=>{try{return new File([blob],nm,{type:'application/pdf'})}catch(e){return null}})();$('#busy').hidden=true;
-  if(file&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:nm})}catch(e){}return}
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nm;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
+/* in-app preview of the real PDF; «إرسال واتساب» inside it shares the file — nothing is downloaded automatically */
+function pdfName(doc){const t=document.createElement('textarea');t.innerHTML=String(doc.title||doc.file||'تقرير').replace(/<[^>]*>/g,'');return t.value.replace(/\s+/g,' ').trim()+' — '+E.dmy(E.cairoIso()).replace(/\//g,'-')+'.pdf'}
+async function share(){$('#busy').hidden=false;try{const pdf=await makePdf();const blob=pdf.output('blob'),nm=pdfName(CUR.doc);window.__lastPdf={name:nm,size:blob.size,pages:CUR.pages.length};
+  $('#busy').hidden=true;PdfShare.open(blob,nm,{title:nm.replace(/\.pdf$/,''),heading:'معاينة الـ PDF'})}
   catch(e){$('#busy').hidden=true;(window.say||alert)('ماقدرتش أجهز الـ PDF: '+e)}}
 document.addEventListener('click',e=>{const t=e.target.closest('#rClose,#rShare,#rPrint,#rMode');if(!t)return;if(t.id==='rMode'){MODE=$('#rep').classList.contains('flow')?'a4':'flow';setMode();fit();$('#rep').scrollTop=0}if(t.id==='rClose')close();if(t.id==='rShare')share();if(t.id==='rPrint')window.print()});
 window.RPT={open,close,makePdf,share,BUILD,paginate,moneyWords,sheetSecs,selOptions,selPick,selDefault,selGroups,sheetHtml,invHtml,contKey,invKey};
