@@ -725,7 +725,7 @@ async function doRestore(file){let j;try{j=JSON.parse(await file.text())}catch(e
   const list=[];E.COLLS.forEach(c=>(Array.isArray(j.data[c])?j.data[c]:[]).forEach(v=>list.push([c,Object.assign({},v,{updatedAt:t})])));
   if(!list.some(x=>x[0]==='settings'))list.push(['settings',Object.assign(E.seed().settings[0],{updatedAt:t})]);
   await Store.putMany(list);await reloadFromStore();if(window.SYNC)SYNC.kick(200);toast('اتسترجعت النسخة')}
-async function reloadFromStore(){ARC=null;D=await Store.loadAll(E.COLLS);if(!D.settings.length){const sd=E.seed();D.settings=sd.settings}recompute();await migrate125();await migrate126();if(F){F.staleRender=true;return}render()}
+async function reloadFromStore(){ARC=null;D=await Store.loadAll(E.COLLS);if(!D.settings.length){const sd=E.seed();D.settings=sd.settings}await migrateFussgaTax();recompute();await migrate125();await migrate126();if(F){F.staleRender=true;return}render()}
 
 /* ===== الأحداث ===== */
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-go],[data-act],[data-fset],[data-ladd],[data-ldel]');if(!t)return;
@@ -795,13 +795,16 @@ let MIG125=false;async function migrate125(){if(MIG125)return 0;MIG125=true;let 
 /* v1.2.6: أسعار الزوايا 20 ج والداتا لوجر 240 ج في المكونات المحفوظة لو فاضي/صفر، مع ملاحظة خفيفة. السعر اللي المستخدم كتبه لو مختلف ما بيتلمسش. */
 let MIG126=false;async function migrate126(){if(MIG126)return 0;MIG126=true;let k=0;try{const r=E.patchBom126(S());if(r.changed){const x=r.s,t=new Date().toISOString();x.edits=(x.edits||[]).slice();x.edits.push({at:t,ch:[r.note],txt:r.note});await upsert('settings',x,true);k=1}}finally{MIG126=false}
   if(k){recompute();if(!F)render()}return k}
+/* تصحيح رقم التسجيل الضريبي لفوسجا: 448-166-970 ← 448-166-670، والسجل الموجود مش بيتكتب فوقه من الـ seed */
+let MIGTAX=false;async function migrateFussgaTax(){if(MIGTAX)return 0;MIGTAX=true;let k=0;try{for(const p of (D.parties||[]).slice()){if(p.tax!=='448-166-970'&&p.tax!=='448166970')continue;const x=Object.assign({},p,{tax:'448-166-670'});await upsert('parties',x,true,'تصحيح رقم التسجيل الضريبي');k++}}finally{MIGTAX=false}
+  if(k){recompute();if(!F)render()}return k}
 /* ===== البداية ===== */
 async function start(){await Store.init();let d=await Store.loadAll(E.COLLS);
   /* v1.2.9: نسخة كاملة على الجهاز قبل أي ترحيل بعد كل تحديث للبرنامج */
   let pv;try{pv=await Store.meta('appVer')}catch(e){}if(pv!==VER){try{await Store.snapshot(pv?'قبل التحديث من '+pv+' لـ '+VER:'أول فتح بالنسخة '+VER,VER)}catch(e){}}
   /* البيانات الأساسية بتتضاف بس لو مش موجودة — عمرها ما بتغطي تسجيل موجود */
   if(!d.settings.length){const sd=E.seed();const list=[];E.COLLS.forEach(c=>sd[c].forEach(v=>list.push([c,v])));await Store.addMissing(list,{noOut:true,act:'seed'});d=await Store.loadAll(E.COLLS);if(!d.settings.length)d.settings=sd.settings}
-  D=d;recompute();await migrate125();await migrate126();try{await Store.meta('appVer',VER)}catch(e){}render();await restoreDraft();document.body.classList.add('ready');window.__ready=true;
+  D=d;await migrateFussgaTax();recompute();await migrate125();await migrate126();try{await Store.meta('appVer',VER)}catch(e){}render();await restoreDraft();document.body.classList.add('ready');window.__ready=true;
   if(window.SYNC&&!start.done){start.done=1;SYNC.on(()=>{syncPill();paintBanner();if(route().v==='cloud'&&!F&&!(document.activeElement&&document.activeElement.id==='joinCode'))render()});await SYNC.init(window.APP)}}
 window.APP={get F(){return F},editNotes,refRec,stmtNotes,reloadFromStore,get D(){return D},get C(){return C},S,get,name,statement,partyLabel,runLabel,balTxt,VER,esc,f0,f2,f1,f3,N,reload:start,upsert};
 start();

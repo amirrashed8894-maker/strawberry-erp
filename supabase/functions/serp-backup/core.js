@@ -48,7 +48,7 @@ function seed(){
   FACTORIES.forEach((x,i)=>D.factories.push({id:'fac'+(i+1),name:x,createdAt:t,updatedAt:t}));
   VARIETIES.forEach((x,i)=>{const e=fcDefaults(x);delete e.name;D.varieties.push({id:'var'+(i+1),name:x,est:e,estNeeds:i>0,createdAt:t,updatedAt:t})});
   STOCK_ITEMS.forEach((x,i)=>D.items.push({id:'itm'+(i+1),name:x[0],unit:x[1],refPrice:'',createdAt:t,updatedAt:t}));
-  D.parties.push({id:'cus-fussga',type:'export',name:'فوسجا أجروفود لعموم التصدير',nameEn:'FUSSGA AGROFOODS',cr:'18876',tax:'448-166-970',address:'دمنهور',phone:'',open:'',openSide:'d',createdAt:t,updatedAt:t});
+  D.parties.push({id:'cus-fussga',type:'export',name:'فوسجا أجروفود لعموم التصدير',nameEn:'FUSSGA AGROFOODS',cr:'18876',tax:'448-166-670',address:'دمنهور',phone:'',open:'',openSide:'d',createdAt:t,updatedAt:t});
   return D}
 
 /* ===== تواريخ ===== */
@@ -273,7 +273,7 @@ function saleInfo(s,c){
 
 /* ميزان البسكول بالصافي: الفواتير القديمة (قائم/فارغ) صافيها = القائم − الفارغ */
 function pNet(p){return p.net!=null&&String(p.net).trim()!==''?Math.max(n(p.net),0):Math.max(n(p.gross)-n(p.tare),0)}
-function migrate(D){let k=0;(D.purchases||[]).forEach(p=>{if((p.net==null||String(p.net).trim()==='')&&(p.gross!=null||p.tare!=null)){p.net=Math.max(n(p.gross)-n(p.tare),0);k++}if('gross' in p||'tare' in p){delete p.gross;delete p.tare}});return k}
+function migrate(D){let k=0;(D.purchases||[]).forEach(p=>{if((p.net==null||String(p.net).trim()==='')&&(p.gross!=null||p.tare!=null)){p.net=Math.max(n(p.gross)-n(p.tare),0);k++}if('gross' in p||'tare' in p){delete p.gross;delete p.tare}});(D.parties||[]).forEach(p=>{if(p.tax==='448-166-970'||p.tax==='448166970'){p.tax='448-166-670';k++}});return k}
 function contN(k){k=+k||0;return k===1?'حاوية واحدة':k===2?'حاويتين':(k%100>=3&&k%100<=10)?k+' حاويات':k+' حاوية'}
 function pfmt(x){x=+x||0;return fmt(x,Math.abs(Math.round(x*1000)-Math.round(x*100)*10)>0?3:2)}
 function fmt(x,d){x=Math.round((+x||0)*Math.pow(10,d))/Math.pow(10,d)+0;return x.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})}
