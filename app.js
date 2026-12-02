@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const VER='1.3.2',E=ERP,n=E.n,fm=E.fmt;
+const VER='1.3.3',E=ERP,n=E.n,fm=E.fmt;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const f0=x=>fm(x,0),f2=x=>fm(x,2),f1=x=>fm(x,1);
@@ -301,7 +301,8 @@ VIEWS.archive=function(){let h='<div class="vh"><button class="btn sm ghost" dat
 async function unArchive(k){const x=(ARC||[]).find(a=>a.k===k);if(!x)return;const v=JSON.parse(JSON.stringify(x.v));delete v.deletedAt;
   if(get(x.c,v.id)){toast('موجود بالفعل');return}
   if(D[x.c].some(o=>o.no!=null&&o.no!==''&&String(o.no)===String(v.no))&&['purchases','transports','payments','supplyIn','transfers','runs','sales'].indexOf(x.c)>=0){v.no=nextNo(x.c);toast('الرقم كان مستخدم — اتغير لـ '+v.no)}
-  if(!await ask('ترجّع «'+arcLabel(x)+'»؟'))return;await Store.untomb(k);ARC=null;await upsert(x.c,v);loadArc();toast('اترجّع من الأرشيف')}
+  const im=freeInv(x.c,v);
+  if(!await ask('ترجّع «'+arcLabel(x)+'»؟'+(im?'\n'+im:'')))return;await Store.untomb(k);ARC=null;await upsert(x.c,v);loadArc();toast(im||'اترجّع من الأرشيف')}
 
 /* ===== سجل التعديلات (v1.2.8): كل النسخ القديمة لتسجيل واحد — من الجهاز ومن السحابة — وترجيع أي نسخة (الحالية بتتحفظ في السجل برضه) ===== */
 let HIST=null;
@@ -331,7 +332,8 @@ VIEWS.hist=function(r){const c=r.id,id=decodeURIComponent(r.x||''),key=c+':'+id;
 async function restoreVer(i){const H=HIST;const x=H&&H.list&&H.list[i];if(!x)return;const c=H.c,v=JSON.parse(JSON.stringify(x.v));delete v.deletedAt;const lbl=hTime(x.v.updatedAt);
   if(!await ask('ترجّع نسخة '+lbl+'؟ النسخة الحالية هتتحفظ في سجل التعديلات ومش هتضيع.'))return;
   if(c!=='settings'&&!get(c,v.id)&&D[c].some(o=>o.no!=null&&o.no!==''&&String(o.no)===String(v.no))&&['purchases','transports','payments','supplyIn','transfers','runs','sales'].indexOf(c)>=0){v.no=nextNo(c);toast('الرقم كان مستخدم — اتغير لـ '+v.no)}
-  HIST=null;ARC=null;await upsert(c,v,false,'ترجيع نسخة '+lbl);toast('اترجعت نسخة '+lbl)}
+  const im=freeInv(c,v);if(im)toast(im);
+  HIST=null;ARC=null;await upsert(c,v,false,'ترجيع نسخة '+lbl);if(!im)toast('اترجعت نسخة '+lbl)}
 /* ===== محرك النماذج ===== */
 function getP(o,p){return p.split('.').reduce((a,k)=>a==null?a:a[k],o)}
 function setP(o,p,v){const ks=p.split('.');let a=o;for(let i=0;i<ks.length-1;i++){if(a[ks[i]]==null)a[ks[i]]=/^\d+$/.test(ks[i+1])?[]:{};a=a[ks[i]]}a[ks[ks.length-1]]=v}
@@ -559,6 +561,10 @@ function farzHint(d){if(!d.id)return 'الفرزة بتتخصم من التكل�
 const INV0=27001;
 function nextInv(exceptId){const m=D.sales.reduce((a,x)=>{if(x.id===exceptId)return a;const r=/^FR(\d+)$/i.exec(String(x.invNo||'').trim());return r?Math.max(a,+r[1]):a},INV0-1);return 'FR'+(m+1)}
 const cKey=v=>String(v||'').replace(/\s+/g,'').toUpperCase();
+/* v1.3.3: ترجيع فاتورة من الأرشيف أو من سجل التعديلات ما يعملش رقم فاتورة مكرر — لو الرقم اتاخد بعد الأرشفة بياخد الرقم الجاي (FR…) ويتسجل في سجل التعديل */
+function freeInv(c,v){if(c!=='sales')return '';const inv=String(v.invNo||'').trim();const used=t=>D.sales.some(x=>x.id!==v.id&&cKey(x.invNo)===cKey(t));if(!inv||!used(inv))return '';
+  let nw;if(v.cont||/^FR\d+$/i.test(inv))nw=nextInv(v.id);else{let i=2;while(used(inv+'-'+i))i++;nw=inv+'-'+i}
+  v.invNo=nw;const txt='رقم الفاتورة '+inv+' كان مستخدم في فاتورة تانية — اتغير لـ '+nw;v.edits=(v.edits||[]).concat([{at:new Date().toISOString(),ch:[txt],txt}]);return txt}
 function contHead(d,i){const l=(d.lines||[])[i]||{},val=n(l.tons)*1000*n(l.price);return '<b>حاوية '+(i+1)+'</b>'+(val>0?' — <span class="num">'+(d.cur==='USD'?'$':'')+f2(val)+(d.cur==='USD'?'':' ج')+'</span>':'')}
 function contTpl(d){const L=d.lines||[],l=L[L.length-1]||{};return {runId:l.runId||'',cont:'',bl:l.bl||'',tons:'',price:l.price==null?'':l.price}}
 function saleRuns(d,ex){return D.runs.filter(r=>{const x=C.R[r.id];return (ex?x.stockFin:x.stockFarz)>0.005||(d.lines||[]).some(l=>l.runId===r.id||(l.alloc||[]).some(z=>z.runId===r.id))}).map(r=>{const x=C.R[r.id];return [r.id,runLabel(r)+' — متاح '+(ex?(d.cont?f3(x.stockFin/1000)+' طن':f0(x.stockFin/x.cartonKg)+' كرتونة'):f0(x.stockFarz)+' كجم')]})}
@@ -720,6 +726,7 @@ async function doBackup(){const s=S();const at=new Date().toISOString();const da
 async function doRestore(file){let j;try{j=JSON.parse(await file.text())}catch(e){await say('الملف مش نسخة صالحة');return}
   if(!j||j.app!=='alrashed-strawberry-erp'||!j.data||!Array.isArray(j.data.settings)){await say('الملف ده مش نسخة من البرنامج ده');return}
   if(!await ask('البيانات الحالية هتتحط مكانها نسخة '+E.dmy(E.cairoIso(new Date(j.exportedAt)))+' (الحالي بيتأرشف ومش بيتمسح نهائي). تكمل؟'))return;
+  try{await Store.snapshot('قبل استرجاع ملف '+E.dmy(E.cairoIso(new Date(j.exportedAt))),VER)}catch(e){}/* v1.3.3: نسخة كاملة على الجهاز قبل الاسترجاع */
   const t=new Date().toISOString(),keep={};E.COLLS.forEach(c=>(Array.isArray(j.data[c])?j.data[c]:[]).forEach(v=>keep[c+':'+v.id]=1));
   for(const c of E.COLLS)for(const v of D[c].slice())if(!keep[c+':'+v.id])await Store.del(c,v);
   const list=[];E.COLLS.forEach(c=>(Array.isArray(j.data[c])?j.data[c]:[]).forEach(v=>list.push([c,Object.assign({},v,{updatedAt:t})])));
