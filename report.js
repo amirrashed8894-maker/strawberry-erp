@@ -306,6 +306,63 @@ BUILD.stock=function(){const app=A(),D=app.D,C=app.C,b=[];let F=0,Z=0,V=0;
   return{title:'تقرير المخزون',meta:'حتى '+E.dmy(E.cairoIso()),blocks:b,file:'stock'}};
 
 /* ===== تقسيم الصفحات ===== */
+/* ===== v1.5.0: تقارير الأرصدة والإنتاج والنسب ===== */
+/* حالة الحسابات في تاريخ معين: بنفلتر الحركات (التشغيلات والمستلزمات والتحويلات والمبيعات) لحد التاريخ ونشغّل compute على نسخة — core.js ما بيتغيرش */
+function asofCompute(app,asof){if(!asof)return{D:app.D,C:app.C};const D=app.D,D2={};E.COLLS.forEach(k=>D2[k]=D[k]);
+  ['runs','supplyIn','transfers','sales'].forEach(k=>D2[k]=D[k].filter(x=>(x.date||'')<=asof));
+  D2.items=D.items.map(it=>(it.openStock||[]).some(l=>(l.date||'')>asof)?Object.assign({},it,{openStock:it.openStock.filter(l=>(l.date||'')<=asof)}):it);
+  return{D:D2,C:E.compute(D2)}}
+const qn=(q,u)=>fm(q,Math.abs(q-Math.round(q))>1e-6?3:0)+(u?' '+esc(u):'');
+BUILD.supBal=function(o){const app=A(),asof=o.asof||E.cairoIso(),{D,C}=asofCompute(app,asof);
+  const locs=D.factories.filter(l=>D.items.some(it=>Math.abs((C.SUP[it.id].loc[l.id])||0)>0.0001));
+  const items=D.items.filter(it=>locs.some(l=>Math.abs((C.SUP[it.id].loc[l.id])||0)>0.0001));
+  if(!items.length)return null;
+  const val={},cnt={};locs.forEach(l=>{val[l.id]=0;cnt[l.id]=0});let TV=0;const noPrice=[];
+  const rows=items.map(it=>{const s=C.SUP[it.id];if(!(s.avg>0))noPrice.push(it.name);
+    const cells=locs.map(l=>{const q=s.loc[l.id]||0;if(Math.abs(q)>0.0001){val[l.id]+=q*s.avg;cnt[l.id]++}return td(Math.abs(q)>0.0001?qn(q):'-','v')});
+    return tr([td(esc(it.name)+' <small>'+esc(it.unit)+'</small>')].concat(cells,[td(qn(s.qty),'v b'),td(s.avg>0?f2(s.avg):'<span class="flag">من غير سعر</span>','v'),td(f0(s.qty*s.avg),'v b')]))});
+  locs.forEach(l=>TV+=val[l.id]);
+  const b=[];
+  b.push(H(boxes([['عدد الأصناف',String(items.length),locs.length+' مخزن',1],['قيمة المستلزمات',f0(TV)+' ج','بمتوسط التكلفة الحالي'],['الأماكن',locs.map(l=>esc(l.name)).join('، ')||'-']])));
+  b.push(T('أرصدة المستلزمات لكل مخزن — الإجمالي',th(['الصنف'].concat(locs.map(l=>esc(l.name)),['الإجمالي','متوسط السعر ج','القيمة ج'])),rows,tr([td('قيمة كل مخزن (ج)')].concat(locs.map(l=>td(f0(val[l.id]),'v')),[td(''),td(''),td(f0(TV),'v b')]),'tt'),'sm'));
+  if(noPrice.length)b.push(H(bd('<div class="rwarn"><b>⚠ أصناف من غير سعر تكلفة:</b> '+noPrice.map(esc).join('، ')+' — كميتها صحيحة وقيمتها صفر لحد ما يتسجل سعر (فاتورة شراء أو تكلفة الوحدة في الرصيد الافتتاحي).</div>')));
+  const os=[];D.items.forEach(it=>(it.openStock||[]).forEach(l=>{if(n(l.qty)>0&&l.locId)os.push([it,l])}));
+  if(os.length)b.push(T('الأرصدة الافتتاحية المسجلة (مرحلة)',th(['الصنف','المخزن','الكمية','تكلفة الوحدة ج','التاريخ']),os.map(([it,l])=>tr([td(esc(it.name)),td(esc(app.name('factories',l.locId))),td(qn(n(l.qty),it.unit),'v'),td(n(l.cost)>0?f2(n(l.cost)):'-','v'),td(l.date?E.dmy(l.date):'أول المدة','v')])),'','xs'));
+  b.push(H(note('الأرصدة بعد كل الوارد والتحويلات والمصروف على التشغيلات وتحميل الحاويات لحد '+E.dmy(asof)+'. الكميات الناقصة (بالسالب) لو ظهرت معناها صرف أكتر من الرصيد.')));
+  return{title:'أرصدة المستلزمات — تقرير مجمع',meta:'حتى '+E.dmy(asof),blocks:b,file:'supBal'}};
+BUILD.prodBal=function(o){const app=A(),asof=o.asof||E.cairoIso(),{D,C}=asofCompute(app,asof);
+  const fo=app.farzOpenRows(D,asof);const F={};const get=id=>F[id]||(F[id]={id,name:app.name('factories',id),ctn:0,fin:0,fz:{1:{sk:0,kg:0},2:{sk:0,kg:0},0:{sk:0,kg:0}},val:0});
+  const runRows=[];
+  D.runs.forEach(r=>{const x=C.R[r.id];if(!x||(x.stockFin<=0.005&&x.stockFarz<=0.005))return;const g=get(r.factoryId);g.fin+=x.stockFin;g.ctn+=x.stockFin/x.cartonKg;g.fz[0].kg+=x.stockFarz;g.fz[0].sk+=x.stockFarz/x.farzSackKg;g.val+=x.stockVal;
+    runRows.push(tr([td('#'+r.no+' '+E.dmy(r.date)),td(esc(app.name('factories',r.factoryId))),td(f0(x.stockFin/x.cartonKg),'v'),td(f0(x.stockFin),'v'),td(f0(x.stockFarz/x.farzSackKg),'v'),td(f0(x.stockFarz),'v')]))});
+  fo.forEach(q=>{const g=get(q.fac.id);g.fz[q.grade].sk+=q.sacks;g.fz[q.grade].kg+=q.kg});
+  const ids=Object.keys(F);if(!ids.length)return null;
+  const tot={ctn:0,fin:0,fz:{1:{sk:0,kg:0},2:{sk:0,kg:0},0:{sk:0,kg:0}}};
+  ids.forEach(id=>{const g=F[id];tot.ctn+=g.ctn;tot.fin+=g.fin;[0,1,2].forEach(k=>{tot.fz[k].sk+=g.fz[k].sk;tot.fz[k].kg+=g.fz[k].kg})});
+  const fzKg=g=>g.fz[0].kg+g.fz[1].kg+g.fz[2].kg,fzSk=g=>g.fz[0].sk+g.fz[1].sk+g.fz[2].sk;
+  const b=[];
+  b.push(H(boxes([['إنتاج نهائي (تصدير)',f3(tot.fin/1000)+' طن',f0(tot.ctn)+' كرتونة',1],['فرزة',f0(fzKg(tot))+' كجم',f0(fzSk(tot))+' جوال'],['الثلاجات',String(ids.length),ids.map(i=>esc(F[i].name)).join('، ')]])));
+  b.push(T('الإنتاج النهائي (تصدير) لكل ثلاجة',th(['الثلاجة','كراتين','كجم','طن','قيمة بالتكلفة ج']),ids.map(id=>{const g=F[id];return tr([td(esc(g.name)),td(f0(g.ctn),'v'),td(f0(g.fin),'v'),td(f3(g.fin/1000),'v'),td(f0(g.val),'v')])}),tr([td('الإجمالي'),td(f0(tot.ctn),'v'),td(f0(tot.fin),'v'),td(f3(tot.fin/1000),'v'),td(f0(ids.reduce((a,i)=>a+F[i].val,0)),'v b')],'tt'),'sm'));
+  const GL=[[1,app.FGR['1']],[2,app.FGR['2']],[0,'بدون درجة (من التشغيلات)']];const fr=[];
+  ids.forEach(id=>{const g=F[id];GL.forEach(([k,lb])=>{if(g.fz[k].kg>0.005)fr.push(tr([td(esc(g.name)),td(lb),td(f0(g.fz[k].sk),'v'),td(f0(g.fz[k].kg),'v')]))});fr.push(tr([td('إجمالي '+esc(g.name)),td(''),td(f0(fzSk(g)),'v b'),td(f0(fzKg(g)),'v b')],'tt'))});
+  b.push(T('الفرزة لكل ثلاجة ودرجة',th(['الثلاجة','الدرجة','جوالات (25 كجم)','كجم']),fr,tr([td('الإجمالي'),td(''),td(f0(fzSk(tot)),'v b'),td(f0(fzKg(tot)),'v b')],'tt'),'sm'));
+  const gt=[1,2,0].filter(k=>tot.fz[k].kg>0.005);if(gt.length)b.push(T('إجمالي الفرزة لكل درجة',th(['الدرجة','جوالات','كجم']),gt.map(k=>tr([td(GL.find(x=>x[0]===k)[1]),td(f0(tot.fz[k].sk),'v'),td(f0(tot.fz[k].kg),'v')])),'','sm'));
+  if(runRows.length)b.push(T('تفصيل مخزون التشغيلات',th(['التشغيلة','المكان','كراتين','نهائي كجم','فرزة جوالات','فرزة كجم']),runRows,'','xs'));
+  b.push(H(note('الفرزة المرحلة (الرصيد الافتتاحي) مسجلة لكل ثلاجة ودرجة بعدد الجوالات × وزن الجوال، وفرزة التشغيلات مجمعة من غير درجة. الأرصدة لحد '+E.dmy(asof)+'. الكراتين المرحلة للتصدير مش مسجلة.')));
+  return{title:'الإنتاج النهائي والفرزة — تقرير مجمع',meta:'حتى '+E.dmy(asof),blocks:b,file:'prodBal'}};
+BUILD.yieldPct=function(o){const app=A(),D=app.D,C=app.C;const sel=o.id&&o.id!=='all'?o.id:'';
+  const runs=D.runs.filter(r=>!sel||r.id===sel).slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')||n(a.no)-n(b.no));if(!runs.length)return null;
+  const isFresh=r=>{const L=(r.inputs||[]).filter(i=>i.purchaseId);return L.length>0&&L.every(i=>{const p=app.get('purchases',i.purchaseId);return p&&p.ptype==='fresh'})};
+  const pc=(a,t)=>t>0?f1(a/t*100)+'%':'-';let R=0,Fi=0,Fz=0,W=0,nf=0;
+  const rows=runs.map(r=>{const x=C.R[r.id],fr=isFresh(r);R+=x.rawKg;Fi+=x.fin;Fz+=x.farz;W+=x.waste;if(fr)nf++;
+    return tr([td('#'+r.no+' '+E.dmy(r.date)+(fr?' <span class="flag">فريش</span>':'')+(x.errs.length?' <span class="flag">ناقصة</span>':'')),td(esc(app.name('factories',r.factoryId))),td(f0(x.rawKg),'v'),td(f0(x.fin),'v'),td(pc(x.fin,x.rawKg),'v b'),td(f0(x.farz),'v'),td(pc(x.farz,x.rawKg),'v b'),td(f0(x.waste),'v'),td(pc(x.waste,x.rawKg),'v b')])});
+  const b=[];
+  b.push(H(boxes([['نسبة الفرزة',pc(Fz,R),f0(Fz)+' كجم من '+f0(R)+' كجم خام',1],['نسبة الهالك',pc(W,R),f0(W)+' كجم'],['نسبة الصادر (تصدير)',pc(Fi,R),f0(Fi)+' كجم']])));
+  b.push(T(sel?'نسب التشغيلة':'نسب الفرزة والهالك لكل تشغيلة',th(['التشغيلة','المكان','خام داخل كجم','صادر كجم','صادر %','فرزة كجم','فرزة %','هالك كجم','هالك %']),rows,runs.length>1?tr([td('الإجمالي ('+runs.length+' تشغيلة)'),td(''),td(f0(R),'v'),td(f0(Fi),'v'),td(pc(Fi,R),'v b'),td(f0(Fz),'v'),td(pc(Fz,R),'v b'),td(f0(W),'v'),td(pc(W,R),'v b')],'tt'):'','xs'));
+  if(sel){const x=C.R[sel];if(x.rows&&x.rows.length>1)b.push(T('لكل مورد في التشغيلة',th(['المورد','خام كجم','صادر كجم','صادر %','فرزة كجم','فرزة %','هالك كجم','هالك %']),x.rows.map(s=>tr([td(esc(s.name)),td(f0(s.kg),'v'),td(f0(s.fin),'v'),td(pc(s.fin,s.kg),'v'),td(f0(s.farz),'v'),td(pc(s.farz,s.kg),'v'),td(f0(s.waste),'v'),td(pc(s.waste,s.kg),'v')])),'','xs'));
+    if(!x.bySup)b.push(H(note('الصادر والفرزة متوزعين على الموردين بنسبة الخام لأنهم مش متسجلين لكل مورد.')))}
+  b.push(H(note('كل النسب من وزن الخام الداخل للتشغيلة (خام جاهز: كجم الفواتير المصروفة؛ فريش للتصنيع'+(nf?' ('+nf+' تشغيلة)':'')+': صافي وزن العربية على الميزان). الهالك = الخام − الصادر − الفرزة، وصادر + فرزة + هالك = 100%.')));
+  return{title:'نسب الفرزة والهالك — '+(sel?'تشغيلة #'+runs[0].no:'كل التشغيلات'),meta:sel?app.runLabel(runs[0]):runs.length+' تشغيلة',blocks:b,file:'yieldPct'}};
 function shell(doc){const d=new Date();return '<div class="rp"><img class="bg" src="img/page.jpg" alt=""><div class="ph"><div><h1>'+doc.title+'</h1><div class="meta">'+doc.meta+'</div></div><div class="dt num">'+E.dmy(E.cairoIso(d))+' '+E.cairoTime(d)+'<br><small>بتوقيت القاهرة</small></div></div><div class="pbody"></div>'+
   '<div class="sign"><img src="img/mark.jpg" alt=""><div><b>يعتمد: شركة الراشد للتجارة</b><span>الحسابات والتكاليف</span></div></div><div class="pno"></div></div>'}
 async function paginate(doc){const holder=document.createElement('div');holder.className='rhold';document.body.appendChild(holder);
