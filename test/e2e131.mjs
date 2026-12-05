@@ -13,7 +13,7 @@ const NATIVE=[];const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>er
 await p.addInitScript({path:'/workspace/strawberry_erp/test/dlghook.js'});
 await p.goto(BASE);await p.waitForFunction(()=>window.__ready,null,{timeout:60000});
 ok('مش مربوط بالسحابة (بروفايل مؤقت)',await p.evaluate(()=>!SYNC.state.enabled));
-const ver=await p.evaluate(()=>APP.VER);ok('النسخة 1.3.1',ver==='1.3.1',ver);
+const ver=await p.evaluate(()=>APP.VER);ok('النسخة 1.3.1+',/^1\.(3\.[1-9]|4\.\d)/.test(ver),ver);
 await p.evaluate(()=>location.hash='#/backup');await p.setInputFiles('#restoreFile','/workspace/strawberry_erp/test/scenario130.json');
 await p.waitForFunction(()=>APP.D.runs.length===4&&APP.D.sales.filter(s=>s.cont).length===4,null,{timeout:10000});await p.waitForTimeout(300);
 const near=(a,b,t=0.01)=>Math.abs(a-b)<=t;

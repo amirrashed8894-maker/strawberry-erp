@@ -17,22 +17,36 @@ function fnv(t){let h=0x811c9dc5;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);
 function core(c,v){const x=clone(v||{});delete x.updatedAt;if(c==='settings'){delete x.changedSince;delete x.lastBackup}return JSON.stringify(x)}
 function histEntry(c,v,act,del){const id=v.id,ver=v.updatedAt||'';const k=c+':'+id+'|'+ver+'|'+(del?'d':'')+'|'+fnv(JSON.stringify(v));
   return{k,c,id,v:clone(v),del:!!del,act,at:new Date().toISOString(),dev:Store.dev||''}}
+/* v1.4.0: فتح القاعدة — بمهلة 9 ثواني (آيفون أحيانًا بيسيب open معلّق من غير ما يرد)، ولو فتحت متأخر بعد المهلة بنقفل الاتصال المتأخر ده */
+function openAt(v,gate){return new Promise((res,rej)=>{let done=false;const q=v?indexedDB.open(NAME,v):indexedDB.open(NAME);const T=setTimeout(()=>{if(done)return;done=true;const e=new Error('open-timeout');e.name='TimeoutError';rej(e)},g.__ERP_OPEN_TIMEOUT||9000);
+  q.onupgradeneeded=()=>{const d=q.result;STORES.forEach(s=>{if(!d.objectStoreNames.contains(s))d.createObjectStore(s,{keyPath:'k'})})};
+  q.onsuccess=()=>{if(done){try{q.result.close()}catch(e){}return}done=true;clearTimeout(T);res(q.result)};
+  q.onerror=()=>{if(done)return;done=true;clearTimeout(T);rej(q.error)};
+  /* v1.2.8: لو نافذة قديمة للبرنامج ماسكة القاعدة، نستنى (مش نشتغل من غير تخزين) ونطلب قفلها */
+  q.onblocked=()=>{setTimeout(()=>{if(db||done)return;const d=document.createElement('div');d.className='notice';d.style.cssText='position:fixed;top:10px;left:10px;right:10px;z-index:99';d.textContent='في نافذة تانية مفتوحة للبرنامج بنسخة قديمة — اقفلها عشان البرنامج يكمل.';document.body.appendChild(d);q.addEventListener('success',()=>d.remove())},1500)}})}
+/* فتح مع إعادة محاولة (وVersionError ← فتح بالنسخة الحالية). مابيمسحش ولا بيكتب فوق أي حاجة: أقصى حاجة بنعملها إنشاء مخزن ناقص */
+async function openRetry(self,tries){let d=null;for(let i=0;i<tries&&!d;i++){try{d=await openAt(VER)}catch(e){self.err=String(e&&e.name||e);
+    if(e&&e.name==='VersionError'){try{d=await openAt(0)}catch(e2){self.err=String(e2&&e2.name||e2)}}
+    if(!d)await new Promise(r=>setTimeout(r,700*(i+1)))}}return d}
+function attach(self,d){self.err='';d.onversionchange=()=>{try{d.close()}catch(e){}location.reload()};
+  /* v1.4.0: آيفون بيقفل اتصال IndexedDB لوحده أحيانًا بعد ما التطبيق يروح للخلفية — نعمل إعادة فتح تلقائي بدل ما الحفظ يفشل */
+  d.onclose=()=>{if(db===d){self.lost=true;self.reopen()}};
+  const miss=STORES.filter(x=>!d.objectStoreNames.contains(x));if(miss.length){self.err='missing:'+miss.join(',');try{d.close()}catch(e){}return null}return d}
 const Store={
   ok:true,
   async init(){if(!g.indexedDB){this.ok=false;this.err='no-idb';mem=memStore();return}
     /* v1.2.9: لو القاعدة على الجهاز أحدث من الكود (ملفات قديمة من الكاش) بنفتحها بنسختها الحالية بدل ما نشتغل من غير تخزين؛ ولو فشلت بنحاول تاني قبل أي حاجة */
-    const openAt=v=>new Promise((res,rej)=>{const q=v?indexedDB.open(NAME,v):indexedDB.open(NAME);q.onupgradeneeded=()=>{const d=q.result;STORES.forEach(s=>{if(!d.objectStoreNames.contains(s))d.createObjectStore(s,{keyPath:'k'})})};q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);
-      /* v1.2.8: لو نافذة قديمة للبرنامج ماسكة القاعدة، نستنى (مش نشتغل من غير تخزين) ونطلب قفلها */
-      q.onblocked=()=>{setTimeout(()=>{if(db)return;const d=document.createElement('div');d.className='notice';d.style.cssText='position:fixed;top:10px;left:10px;right:10px;z-index:99';d.textContent='في نافذة تانية مفتوحة للبرنامج بنسخة قديمة — اقفلها عشان البرنامج يكمل.';document.body.appendChild(d);q.addEventListener('success',()=>d.remove())},1500)}});
-    for(let i=0;i<3&&!db;i++){try{db=await openAt(VER)}catch(e){this.err=String(e&&e.name||e);
-        if(e&&e.name==='VersionError'){try{db=await openAt(0)}catch(e2){this.err=String(e2&&e2.name||e2)}}
-        if(!db)await new Promise(r=>setTimeout(r,700))}}
-    if(db){this.err='';db.onversionchange=()=>{try{db.close()}catch(e){}location.reload()};
-      /* القاعدة اتفتحت بنسخة أحدث من غير المخازن الجديدة؟ (مستحيل عمليًا) — نشتغل بالمخازن الموجودة بس */
-      const miss=STORES.filter(x=>!db.objectStoreNames.contains(x));if(miss.length){this.err='missing:'+miss.join(',');try{db.close()}catch(e){}db=null}}
+    db=await openRetry(this,4);if(db){db=attach(this,db)}
     if(!db){this.ok=false;mem=memStore()}
     try{let d=await this.meta('deviceId');if(!d){d=(navigator.userAgent.match(/iPhone|iPad|Android|Windows|Mac/)||['جهاز'])[0]+'-'+Math.random().toString(36).slice(2,8);await this.meta('deviceId',d)}this.dev=d}catch(e){}
     await this.persist()},
+  /* v1.4.0: فحص سلامة الاتصال (بيتنادى لما التطبيق يرجع من الخلفية). لو الاتصال اتقفل بنفتح تاني من غير ما نلمس البيانات. بيرجّع true لو اتفتحت من جديد */
+  lost:false,
+  async health(){if(!g.indexedDB||!db)return false;
+    if(db){try{const t=db.transaction(['meta'],'readonly');await new Promise((res,rej)=>{const r=t.objectStore('meta').count();r.onsuccess=res;r.onerror=()=>rej(r.error)});return false}catch(e){try{db.close()}catch(x){}this.lost=true}}
+    return this.reopen()},
+  _ro:null,
+  reopen(){if(this._ro)return this._ro;this._ro=(async()=>{try{const d=await openRetry(this,4);if(d&&(db=attach(this,d))){this.lost=false;this.ok=true;return true}this.ok=false;return false}finally{this._ro=null}})();return this._ro},
   /* v1.2.9: نطلب من المتصفح (وخصوصًا آيفون) ما يمسحش تخزين البرنامج لوحده */
   persisted:null,
   async persist(){try{if(!navigator.storage)return null;let p=navigator.storage.persisted?await navigator.storage.persisted():null;if(!p&&navigator.storage.persist)p=await navigator.storage.persist();this.persisted=p;return p}catch(e){return null}},
@@ -92,6 +106,8 @@ const Store={
     await x.done;return changed},
   async meta(k,v){if(arguments.length<2){if(!db)return (mem.meta[k]||{}).v;const x=tx('readonly');const r=await req(x.meta.get(k));return r?r.v:undefined}
     if(!db){mem.meta[k]={k,v};return}const x=tx('readwrite');x.meta.put({k,v});return x.done},
+  /* v1.4.0: مسح نسخة طابور الرفع المحلية لصورة اتأكد وصولها للسحابة (مفيش أي استخدام تاني) */
+  async metaDel(k){if(!db){delete mem.meta[k];return}const x=tx('readwrite');x.meta.delete(k);return x.done},
   async tombs(){return this.all('tomb')},
   /* ترجيع من الأرشيف (v1.2.8): نسخة الأرشيف ما بتتمسحش خالص — الأرشيف بيعرض بس اللي مش موجود دلوقتي، والتسجيل بيرجع بـ putMany بتاريخ أحدث */
   async untomb(k){return},

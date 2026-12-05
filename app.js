@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const VER='1.3.3',E=ERP,n=E.n,fm=E.fmt;
+const VER='1.4.0',E=ERP,n=E.n,fm=E.fmt;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const f0=x=>fm(x,0),f2=x=>fm(x,2),f1=x=>fm(x,1);
@@ -18,14 +18,22 @@ function recompute(){E.migrate(D);E.ensureSeedItems(D);C=E.compute(D)}
 function nextNo(c){return D[c].reduce((a,x)=>Math.max(a,n(x.no)),0)+1}
 function normalize(o){if(Array.isArray(o))return o.map(normalize);if(o&&typeof o==='object'){const r={};Object.keys(o).forEach(k=>{if(k[0]==='_')return;let v=o[k];
   if(typeof v==='string'&&NUMK.indexOf(k)>=0){const p=E.parse(v);v=v.trim()===''?'':(isFinite(p)?p:v)}r[k]=(k==='est'||k==='inputs')?JSON.parse(JSON.stringify(v)):normalize(v)});return r}return o}
+/* v1.4.0: الحفظ المباشر على السحابة — لو التخزين على الجهاز واقف (no-idb أو الاتصال اتقطع) البرنامج بيشتغل من السحابة ويرفع كل حفظ فورًا؛ ولو مفيش سحابة كمان ما بنسمحش بالحفظ (عشان مفيش حاجة تضيع من غير ما حد يعرف) */
+function writeBlock(){if(Store.ok)return '';if(Store.lost)return 'lost';const Y=window.SYNC;if(!Y||!Y.enabled)return 'nolink';if(!Y.state.okAt)return 'nocloud';return ''}
+const WB_MSG={lost:'التخزين على الجهاز اتقطع. اقفل البرنامج خالص وافتحه تاني — اللي اتحفظ قبل كده سليم. مفيش حاجة اتكتبت دلوقتي.',nolink:'التخزين على الجهاز مش شغال والجهاز مش مربوط بالسحابة — اللي هتكتبه هيضيع، فمش هيتحفظ. اربط الجهاز الأول (المزيد ← الحفظ السحابي).',nocloud:'التخزين على الجهاز مش شغال وبياناتك لسه ما اتحملتش من السحابة — مش هنسمح بالحفظ عشان ما نكتبش فوق بياناتك. افتح نت واضغط «حمّل من السحابة».'};
+function saveMsg(fr,what){const w=what||'اتحفظ';if(!window.SYNC||fr.state==='nolink')return Store.ok?w+' على الجهاز — مش مربوط بالسحابة':w+' — بس مش مربوط بالسحابة!';
+  if(fr.state==='sent')return w+' ✓ ووصل السحابة';if(fr.state==='offline')return w+' على الجهاز — مفيش نت، هيترفع لوحده'+(Store.ok?'':' (ما تقفلش البرنامج!)');
+  return w+' على الجهاز — لسه ما وصلش السحابة'+(fr.error?' ('+fr.error+')':'')+(Store.ok?'':' (ما تقفلش البرنامج!)')}
+async function afterSave(what){const fr=window.SYNC?await SYNC.flush(4500):{state:'nolink'};toast(saveMsg(fr,what));paintBanner();if(!Store.ok&&fr.state!=='sent'&&fr.state!=='nolink')say('التعديل لسه على الذاكرة بس ومش على السحابة. سيب البرنامج مفتوح لحد ما الشريحة فوق تبقى «متزامن».')}
 /* ===== سجل التعديلات: كل تعديل على فاتورة/دفعة/كمية بيتسجل «معدل يوم/شهر/سنة ساعة — قديم ← جديد» (داخلي بس، مش بيظهر في أي حاجة للعميل) ===== */
 const LOGC=['purchases','transports','payments','supplyIn','transfers','runs','sales','parties','items'];
 const FL={date:'التاريخ',no:'الرقم',supplierId:'المورد',transporterId:'مورد النقل',customerId:'العميل',partyId:'الحساب',varietyId:'الصنف',factoryId:'المصنع',locId:'المخزن',fromId:'من مخزن',toId:'إلى مخزن',plate:'العربية',ticketNo:'تذكرة الميزان',
   net:'الصافي',gross:'القائم',tare:'الفارغ',disc:'خصم الميزان',price:'السعر',sacks:'الشكاير',sackKg:'وزن الشيكارة',lotNo:'اللوت',amount:'المبلغ',method:'طريقة الدفع',cur:'العملة',rate:'سعر الدولار',dir:'النوع',ref:'المرجع',invNo:'رقم الفاتورة',perCtn:'الكمية لكل كرتونة',open:'رصيد أول المدة',openSide:'اتجاه الرصيد',openDate:'تاريخ الرصيد الافتتاحي',openCur:'عملة الرصيد الافتتاحي',openRate:'سعر دولار الرصيد',cost:'تكلفة الوحدة',unit:'الوحدة',refPrice:'السعر المرجعي',phone:'التليفون',address:'العنوان',type:'نوع الحساب',nameEn:'الاسم بالإنجليزي',cr:'سجل تجاري',tax:'بطاقة ضريبية',autoSup:'صرف تلقائي',ovr:'تعديل يدوي',cont:'رقم الحاوية',bl:'رقم البوليصة',tons:'الطن',
   cartons:'الكراتين',cartonKg:'وزن الكرتونة',farzSacks:'شكاير الفرزة',farzSackKg:'وزن شيكارة الفرزة',farzExtraKg:'فرزة سايبة',farzTemp:'سعر الفرزة المؤقت',kind:'نوع البيع',purchaseIds:'الفواتير',runId:'التشغيلة',notes:'الملاحظات',
   yieldBySupplier:'الإنتاج لكل مورد',alloc:'التوزيع على التشغيلات',autoAlloc:'توزيع تلقائي',est:'التقدير',qty:'الكمية',kg:'الكجم',itemId:'الصنف',purchaseId:'الفاتورة',name:'البند'};
+FL.ptype='نوع الشراء';FL.photos='صور الميزان';
 const AL={openStock:'رصيد افتتاحي',lines:'سطر',inputs:'خام',supplies:'مستلزم',costs:'تكلفة',expenses:'مصروف'};
-const VV={method:{transfer:'تحويل',cash:'كاش'},cur:{EGP:'جنيه',USD:'دولار'},dir:{in:'تحصيل',out:'دفعة'},kind:{export:'تصدير',farz:'فرزة'},openSide:{d:'عليه',c:'له'},openCur:{EGP:'جنيه',USD:'دولار'}};
+const VV={ptype:{fresh:'فراولة فريش للتصنيع','':'خام جاهز'},method:{transfer:'تحويل',cash:'كاش'},cur:{EGP:'جنيه',USD:'دولار'},dir:{in:'تحصيل',out:'دفعة'},kind:{export:'تصدير',farz:'فرزة'},openSide:{d:'عليه',c:'له'},openCur:{EGP:'جنيه',USD:'دولار'}};
 function evShow(k,v){if(v==null||v==='')return '—';if(VV[k])return VV[k][v]||v;if(k==='date'||k==='openDate')return E.dmy(v);
   if(['supplierId','transporterId','customerId','partyId'].indexOf(k)>=0)return name('parties',v);if(['factoryId','locId','fromId','toId'].indexOf(k)>=0)return name('factories',v);if(k==='varietyId')return name('varieties',v);if(k==='itemId')return name('items',v);
   if(k==='alloc')return (v||[]).map(a=>'#'+((get('runs',a.runId)||{}).no||'?')+' '+fm(n(a.kg),0)).join(' + ')||'—';
@@ -37,6 +45,8 @@ function diffRec(o,r){const ch=[],skip={id:1,createdAt:1,updatedAt:1,edits:1,del
   keys.forEach(k=>{const a=o[k],b=r[k];if(same(a,b))return;
     if(AL[k]){const A=a||[],B=b||[];for(let i=0;i<Math.max(A.length,B.length);i++){const x=A[i],y=B[i];if(!x){ch.push(AL[k]+' '+(i+1)+' اتضاف');continue}if(!y){ch.push(AL[k]+' '+(i+1)+' اتشال');continue}
       [...new Set(Object.keys(x).concat(Object.keys(y)))].forEach(f=>{if(same(x[f],y[f]))return;if(f==='ld'){ldDiff(x.ld||{},y.ld||{},AL[k]+' '+(i+1)+' تحميل',ch);return}ch.push(AL[k]+' '+(i+1)+' '+(FL[f]||f)+' '+evShow(f,x[f])+' ← '+evShow(f,y[f]))})}return}
+    if(k==='photos'){const A=a||[],B=b||[],by=(L,id)=>L.find(y=>y.id===id)||{};const ad=B.filter(x=>!by(A,x.id).id).length,ar=B.filter(x=>x.arch&&by(A,x.id).id&&!by(A,x.id).arch).length,un=B.filter(x=>!x.arch&&by(A,x.id).arch).length;
+      if(ad)ch.push('صور الميزان: اتضاف '+ad);if(ar)ch.push('صور الميزان: اتخفى '+ar);if(un)ch.push('صور الميزان: اتظهر '+un);return}
     if(k==='est'){ch.push('التقدير اتعدل');return}if(k==='notes'){ch.push('الملاحظات اتعدلت');return}
     ch.push((FL[k]||k)+' '+evShow(k,a)+' ← '+evShow(k,b))});
   return ch}
@@ -53,18 +63,18 @@ function stmtNotes(e,max){const r=refRec(e);if(!r||!r.edits)return [];let L=r.ed
   if(e.kind==='runCost'||e.kind==='saleExp'){const pre=e.kind==='runCost'?'تكلفة ':'مصروف ';L=L.map(x=>({at:x.at,txt:(x.ch||[]).filter(c=>c.indexOf(pre)===0||c.indexOf('التاريخ ')===0).join('، ')})).filter(x=>x.txt)}
   return (max?L.slice(-max):L).map(editTxt)}
 function enote(rec,max){const L=editNotes(rec,max);return L.length?'<div class="enote">'+L.map(esc).join('<br>')+'</div>':''}
-async function upsert(c,rec,quiet,note){const t=new Date().toISOString();rec=normalize(rec);if(!rec.id)rec.id=E.uid();
+async function upsert(c,rec,quiet,note){const wb=writeBlock();if(wb){if(!quiet)toast(WB_MSG[wb]);return null}const t=new Date().toISOString();rec=normalize(rec);if(!rec.id)rec.id=E.uid();
   if(LOGC.indexOf(c)>=0){const old=get(c,rec.id);if(old){rec.edits=(old.edits||[]).slice();const ch=diffRec(old,rec);if(ch.length&&note)ch.unshift(note);if(ch.length)rec.edits.push({at:t,ch,txt:ch.slice(0,8).join('، ')+(ch.length>8?' …(+'+(ch.length-8)+')':'')});if(!rec.edits.length)delete rec.edits}}if(!rec.createdAt)rec.createdAt=t;rec.updatedAt=t;
   const i=D[c].findIndex(x=>x.id===rec.id);if(i>=0)D[c][i]=rec;else D[c].push(rec);
   const s=S();const list=[[c,rec]];if(c!=='settings'||!quiet){s.changedSince=true;s.updatedAt=t;if(c!=='settings')list.push(['settings',s])}
   await Store.putMany(list);recompute();if(!quiet)render();if(window.SYNC)SYNC.kick(150);return rec}
-async function remove(c,id){const rec=get(c,id);ARC=null;D[c]=D[c].filter(x=>x.id!==id);if(rec)await Store.del(c,rec);const s=S();s.changedSince=true;s.updatedAt=new Date().toISOString();await Store.put('settings',s);recompute();render();if(window.SYNC)SYNC.kick()}
+async function remove(c,id){const wb=writeBlock();if(wb){await say(WB_MSG[wb]);return}const rec=get(c,id);ARC=null;D[c]=D[c].filter(x=>x.id!==id);if(rec)await Store.del(c,rec);const s=S();s.changedSince=true;s.updatedAt=new Date().toISOString();await Store.put('settings',s);recompute();render();if(window.SYNC)SYNC.kick()}
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),2600)}
 
 /* ===== تنسيق ===== */
 function partyLabel(p){return p?(p.name+(p.nameEn?' ('+p.nameEn+')':'')):'—'}
 function balTxt(b,isCust){if(Math.abs(b)<0.005)return '<span class="num">0.00</span>';return '<span class="num">'+f2(Math.abs(b))+'</span> <small>'+(b>0?'عليه':'له')+'</small>'}
-function purchLabel(p){const x=C.P[p.id]||{};return '#'+p.no+' — '+name('parties',p.supplierId)+' — '+E.dmy(p.date)+' — صافي '+f0(x.net||0)+' كجم'}
+function purchLabel(p){const x=C.P[p.id]||{};return '#'+p.no+' — '+name('parties',p.supplierId)+' — '+E.dmy(p.date)+(p.ptype==='fresh'?' — فريش':'')+' — صافي '+f0(x.net||0)+' كجم'}
 function runLabel(r){return '#'+r.no+' — '+E.dmy(r.date)+' — '+name('factories',r.factoryId)+' — '+name('varieties',r.varietyId)}
 function opt(list,val,ph){return (ph!=null?'<option value="">'+esc(ph)+'</option>':'')+list.map(o=>'<option value="'+esc(o[0])+'"'+(String(o[0])===String(val==null?'':val)?' selected':'')+'>'+esc(o[1])+'</option>').join('')}
 const parties=types=>D.parties.filter(p=>types.indexOf(p.type)>=0).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
@@ -73,21 +83,28 @@ const facOpts=()=>D.factories.map(f=>[f.id,f.name]),varOpts=()=>D.varieties.map(
 /* ===== الواجهة الرئيسية ===== */
 const TABS=[['home','الرئيسية'],['buy','الشراء'],['runs','التشغيل'],['sales','البيع'],['acc','الحسابات'],['more','المزيد']];
 function route(){const h=(location.hash||'#/home').slice(2).split('/');return{v:h[0]||'home',id:h[1]||'',x:h[2]||''}}
-function render(){if(!D)return;const r=route();const fn=VIEWS[r.v]||VIEWS.home;let h='';try{h=fn(r)}catch(e){console.error(e);h='<div class="card">حصل خطأ في العرض: '+esc(e.message)+'</div>'}
+function render(){if(!D)return;const r=route();let fn=VIEWS[r.v]||VIEWS.home;{const wb=writeBlock();if((wb==='nolink'||wb==='nocloud'||wb==='lost')&&['cloud','recover','backup'].indexOf(r.v)<0)fn=()=>'<section class="card"><h2>بياناتك مش ظاهرة دلوقتي</h2><p>'+esc(WB_MSG[wb])+'</p><p class="mut">ده مش معناه إن بياناتك اتمسحت — التخزين على الجهاز هو اللي واقف.</p><div class="quick q2">'+(wb==='lost'?'':'<button class="btn pri" data-go="#/cloud">'+(wb==='nolink'?'اربط الجهاز':'الحفظ السحابي')+'</button>')+'<button class="btn" data-go="#/recover">استرجاع من الجهاز</button></div></section>'}let h='';try{h=fn(r)}catch(e){console.error(e);h='<div class="card">حصل خطأ في العرض: '+esc(e.message)+'</div>'}
   $('#main').innerHTML=h;const tab=({run:'runs',party:'acc',stock:'more',reports:'more',master:'more',settings:'more',backup:'more',cloud:'more',archive:'more',recover:'more'})[r.v]||r.v;
   $('#nav').innerHTML=TABS.map(t=>'<button data-go="#/'+t[0]+'" class="'+(t[0]===tab?'on':'')+'">'+t[1]+'</button>').join('');
   $('#ver').textContent='v'+VER;syncPill();paintBanner()}
 /* v1.2.9: تنبيه ثابت فوق: التخزين مش شغال، أو الجهاز مش مربوط (البيانات على الموبايل ده بس) */
 function standalone(){try{return !!(navigator.standalone||matchMedia('(display-mode: standalone)').matches)}catch(e){return false}}
 function ctxTxt(){return standalone()?'أيقونة البرنامج على الشاشة الرئيسية':'المتصفح'}
-function bannerHtml(){if(!Store.ok)return '<div class="bnr bad"><b>التخزين على الجهاز مش شغال دلوقتي</b> — اللي هتكتبه مش هيتحفظ. اقفل البرنامج خالص وافتحه تاني'+(Store.err?' <small>('+esc(Store.err)+')</small>':'')+'</div>';
-  const st=window.SYNC&&SYNC.state;if(!st||!st.ready||st.enabled)return '';
-  return '<div class="bnr"><b>البيانات دي محفوظة على الموبايل ده بس</b> (فاتح من '+ctxTxt()+') ومش مربوطة بالسحابة. <button class="btn sm" data-go="#/cloud">اربط الجهاز</button> <button class="btn sm" data-act="backup">نسخة احتياطية</button></div>'}
+function bannerHtml(){const st=window.SYNC&&SYNC.state,linked=!!(st&&st.enabled),er=Store.err?' <small>('+esc(Store.err)+')</small>':'';
+  if(!Store.ok){
+    if(Store.lost)return '<div class="bnr bad"><b>التخزين على الجهاز اتقطع</b> — اقفل البرنامج خالص (اسحبه لفوق من قايمة التطبيقات) وافتحه تاني. اللي اتحفظ قبل كده سليم.'+er+'</div>';
+    if(linked&&st.okAt)return '<div class="bnr"><b>التخزين على الجهاز مش شغال — البرنامج شغال من السحابة مباشرة.</b> كل حفظ بيترفع فورًا'+(st.pending?' · <b>'+st.pending+' تعديل لسه ما وصلش</b> — ما تقفلش البرنامج':'')+'.'+er+'</div>';
+    if(linked)return '<div class="bnr bad"><b>التخزين على الجهاز مش شغال وبياناتك لسه ما اتحملتش من السحابة</b> — ما تكتبش حاجة. <button class="btn sm" data-act="syncNow">حمّل من السحابة</button>'+(st.error?' <small>'+esc(st.error)+'</small>':'')+er+'</div>';
+    return '<div class="bnr bad"><b>التخزين على الجهاز مش شغال والجهاز مش مربوط بالسحابة</b> — اللي على الشاشة مش بياناتك، ومش هنسمح بالحفظ. اربط الجهاز عشان تفتح بياناتك من السحابة. <button class="btn sm" data-go="#/cloud">اربط الجهاز</button>'+er+'</div>'}
+  if(!st||!st.ready)return '';
+  if(!st.enabled)return '<div class="bnr"><b>الجهاز مش مربوط بالسحابة</b> — البيانات محفوظة على الموبايل ده بس (فاتح من '+ctxTxt()+'). <button class="btn sm" data-go="#/cloud">اربط الجهاز</button> <button class="btn sm" data-act="backup">نسخة احتياطية</button></div>';
+  if(st.pending>0&&(st.error||!st.online))return '<div class="bnr"><b>'+st.pending+' تعديل لسه ما وصلش السحابة</b> ('+(!st.online?'مفيش نت':esc(st.error))+'). محفوظ على الجهاز وهيترفع لوحده.</div>';
+  return ''}
 function paintBanner(){const el=$('#bnr');if(!el)return;const h=bannerHtml();if(el.__h!==h){el.__h=h;el.innerHTML=h}}
 
 const VIEWS={};
 function syncPill(){const el=$('#sync');if(!el||!window.SYNC)return;const s=SYNC.state;let t,c='';
-  if(!s.enabled){t='☁ مش مربوط بالسحابة';c='off'}else if(s.syncing){t='☁ بيزامن…'}else if(!s.online){t='☁ أوفلاين'+(s.pending?' · '+s.pending+' مستني':'');c='warn'}
+  if(!s.enabled){t='☁ مش مربوط بالسحابة';c='off'}else if(!Store.ok&&!s.okAt){t='☁ بيحمّل من السحابة…';c='warn'}else if(s.syncing){t='☁ بيزامن…'}else if(!s.online){t='☁ أوفلاين'+(s.pending?' · '+s.pending+' مستني':'');c='warn'}
   else if(s.error){t='☁ '+s.error;c='warn'}else if(s.pending){t='☁ '+s.pending+' مستني رفع';c='warn'}else{t='☁ متزامن'+(s.lastSync?' '+E.cairoTime(new Date(s.lastSync)):'');c='ok'}
   el.textContent=t;el.className='syncp '+c}
 function farzBox(x,run){if(x.method==='joint'||x.status==='final')return '';
@@ -121,7 +138,7 @@ function runRow(r){const x=C.R[r.id];return '<button class="row" data-go="#/run/
 VIEWS.buy=function(){const t=UI.buyTab;
   let h=seg('buyTab',[['raw','فواتير الخام'],['trans','النقل'],['sup','شراء مستلزمات'],['tf','تحويل مستلزمات']],t);
   if(t==='raw'){h+=addBtn('purchase','+ فاتورة شراء خام');const L=D.purchases.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||n(b.no)-n(a.no));
-    h+=L.length?'<div class="list">'+L.map(p=>{const x=C.P[p.id];return '<button class="row" data-act="edit" data-k="purchase" data-id="'+p.id+'"><div><b>#'+p.no+' '+esc(name('parties',p.supplierId))+'</b> <span class="mut">'+E.dmy(p.date)+'</span><div class="mut sm">صافي '+N(f0(x.net))+' كجم'+(x.d?' · خصم '+N(f2(x.d))+'%':'')+' · '+N(f2(x.price))+' ج/كجم · '+esc(name('factories',p.factoryId))+' · باقي '+N(f0(x.remain))+' كجم</div>'+enote(p,1)+'</div><div class="amt">'+N(f0(x.amount))+'<small>ج</small></div></button>'}).join('')+'</div>':empty('مفيش فواتير خام.')}
+    h+=L.length?'<div class="list">'+L.map(p=>{const x=C.P[p.id];return '<button class="row" data-act="edit" data-k="purchase" data-id="'+p.id+'"><div><b>#'+p.no+' '+esc(name('parties',p.supplierId))+'</b> <span class="mut">'+E.dmy(p.date)+'</span><div class="mut sm">صافي '+N(f0(x.net))+' كجم'+(x.d?' · خصم '+N(f2(x.d))+'%':'')+(p.ptype==='fresh'?' · فريش للتصنيع':'')+((p.photos||[]).filter(q=>!q.arch).length?' · 📎'+(p.photos||[]).filter(q=>!q.arch).length:'')+' · '+N(f2(x.price))+' ج/كجم · '+esc(name('factories',p.factoryId))+' · باقي '+N(f0(x.remain))+' كجم</div>'+enote(p,1)+'</div><div class="amt">'+N(f0(x.amount))+'<small>ج</small></div></button>'}).join('')+'</div>':empty('مفيش فواتير خام.')}
   if(t==='trans'){h+=addBtn('transport','+ نقلة');const L=D.transports.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''));
     h+=L.length?'<div class="list">'+L.map(x=>'<button class="row" data-act="edit" data-k="transport" data-id="'+x.id+'"><div><b>#'+x.no+' '+esc(name('parties',x.transporterId))+'</b> <span class="mut">'+E.dmy(x.date)+'</span><div class="mut sm">'+((x.purchaseIds||[]).length?'فواتير: '+(x.purchaseIds||[]).map(id=>'#'+((get('purchases',id)||{}).no||'?')).join('، '):x.runId?'تشغيلة #'+((get('runs',x.runId)||{}).no||'?'):'مش مربوط')+'</div>'+enote(x,1)+'</div><div class="amt">'+N(f0(n(x.amount)))+'<small>ج</small></div></button>').join('')+'</div>':empty('مفيش نقل.')}
   if(t==='sup'){h+=addBtn('supplyIn','+ فاتورة مستلزمات');const L=D.supplyIn.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''));
@@ -136,13 +153,13 @@ function empty(t){return '<div class="empty">'+t+'</div>'}
 /* ----- التشغيلات ----- */
 VIEWS.runs=function(){const L=D.runs.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||n(b.no)-n(a.no));
   return addBtn('run','+ تشغيلة جديدة')+(L.length?'<div class="list">'+L.map(runRow).join('')+'</div>':empty('مفيش تشغيلات.'))};
-VIEWS.run=function(r){const run=get('runs',r.id);if(!run)return empty('التشغيلة مش موجودة.');const x=C.R[run.id];
+VIEWS.run=function(r){const run=get('runs',r.id);if(!run)return empty('التشغيلة مش موجودة.');const x=C.R[run.id];const FRV=!run.yieldBySupplier&&freshRun(run)&&!n(run.farzSacks);
   let h='<div class="vh"><button class="btn sm ghost" data-go="#/runs">رجوع</button><h2>تشغيلة #'+run.no+'</h2><button class="btn sm" data-act="edit" data-k="run" data-id="'+run.id+'">تعديل</button></div>';
   h+='<div class="mut cen">'+E.dmy(run.date)+' · '+esc(name('factories',run.factoryId))+' · '+esc(name('varieties',run.varietyId))+'</div>'+(run.edits&&run.edits.length?'<div class="cen">'+enote(run,2)+'</div>':'');
   if(x.errs.length)h+='<div class="err"><b>التكلفة مش مكتملة:</b><ul>'+x.errs.map(e=>'<li>'+esc(e)+'</li>').join('')+'</ul></div>';
   h+=farzBox(x,run);
   h+='<section class="card sum"><div class="lbl">تكلفة الطن الصادر — كل الموردين · <b>'+esc(x.status==='final'?'نهائي':'مبدئي')+'</b></div><div class="big"><span class="egp num">'+f0(x.perTon)+'<i>ج</i></span>'+(x.cmp&&x.cmp.usd?'<span class="usd num">$'+f2(x.perTon/x.cmp.usd)+'</span>':'')+'</div>'+
-    '<div class="kpis">'+kpi('خام داخل',N(f0(x.rawKg))+' كجم')+kpi('إنتاج نهائي',N(f0(x.fin))+' كجم',N(f0(x.cartons))+' كرتونة')+kpi('فرزة',N(f0(x.farz))+' كجم',N(x.farzSacks%1?fm(x.farzSacks,1):f0(x.farzSacks))+' شيكارة')+kpi('هالك',N(f0(x.waste))+' كجم',N(f1(x.yieldWaste))+'%')+kpi('إجمالي التكلفة',N(f0(x.total))+' ج')+kpi(x.method==='joint'?'نصيب الفرزة':'قيمة الفرزة المخصومة',N(f0(x.farzCost))+' ج',x.method==='joint'?'':(x.status==='final'?'بيع فعلي':x.status==='provisional'?'فعلي + مؤقت':'المباع بس'))+'</div><div class="hint">'+esc(x.costLabel)+'</div></section>';
+    '<div class="kpis">'+kpi(FRV?'وزن العربية (خام فريش)':'خام داخل',N(f0(x.rawKg))+' كجم')+kpi('إنتاج نهائي',N(f0(x.fin))+' كجم',N(f0(x.cartons))+' كرتونة'+(FRV?' · '+N(f1(x.yieldFin))+'%':''))+kpi('فرزة',N(f0(x.farz))+' كجم',FRV?N(f1(x.yieldFarz))+'% من وزن العربية':N(x.farzSacks%1?fm(x.farzSacks,1):f0(x.farzSacks))+' شيكارة')+kpi('هالك',N(f0(x.waste))+' كجم',N(f1(x.yieldWaste))+'%')+kpi('إجمالي التكلفة',N(f0(x.total))+' ج')+kpi(x.method==='joint'?'نصيب الفرزة':'قيمة الفرزة المخصومة',N(f0(x.farzCost))+' ج',x.method==='joint'?'':(x.status==='final'?'بيع فعلي':x.status==='provisional'?'فعلي + مؤقت':'المباع بس'))+'</div><div class="hint">'+esc(x.costLabel)+'</div></section>';
   h+='<section class="card"><h2>تكلفة الطن لكل مورد</h2><div class="tw"><table class="t"><tr><th>المورد</th><th>خام كجم</th><th>نهائي كجم</th><th>التكلفة</th><th>ج/طن صادر</th></tr>'+
     x.rows.map(s=>'<tr><td>'+esc(s.name)+'</td><td class="v">'+f0(s.kg)+'</td><td class="v">'+f0(s.fin)+'</td><td class="v">'+f0(s.finCost)+'</td><td class="v b">'+f0(s.perTon)+'</td></tr>').join('')+
     '<tr class="tt"><td>الإجمالي</td><td class="v">'+f0(x.rawKg)+'</td><td class="v">'+f0(x.fin)+'</td><td class="v">'+f0(x.finCost)+'</td><td class="v b">'+f0(x.perTon)+'</td></tr></table></div>'+
@@ -262,7 +279,7 @@ VIEWS.cloud=function(){const s=SYNC.state;let h='<div class="vh"><button class="
   if(!s.enabled){h+='<section class="card"><p><b>الجهاز ده مش مربوط بالسحابة.</b> البيانات محفوظة عليه بس. افتح «رابط الربط» اللي وصلك (مرة واحدة على كل جهاز)، أو الصق الرابط/الرمز هنا:</p><div class="f full"><div class="in"><input class="txt" id="joinCode" placeholder="الصق رابط الربط أو الرمز" autocomplete="off"></div></div><button class="btn pri wide" data-act="syncJoin">ربط الجهاز</button>'+(s.error?'<div class="err">'+esc(s.error)+'</div>':'')+'</section>';return h}
   h+='<section class="card sum"><div class="kpis k2">'+kpi('الحالة',s.syncing?'بيزامن…':!s.online?'أوفلاين':s.error?'فيه مشكلة':s.pending?'مستني رفع':'متزامن')+kpi('آخر مزامنة',s.lastSync?N(E.dmy(E.cairoIso(new Date(s.lastSync)))+' '+E.cairoTime(new Date(s.lastSync))):'—')+kpi('تعديلات مستنية رفع',N(s.pending))+kpi('آخر نسخة يومية',s.lastBackup?N(E.dmy(E.cairoIso(new Date(s.lastBackup)))):'لسه')+'</div>'+(s.error?'<div class="err">'+esc(s.error)+'</div>':'')+'<div class="hint">مساحة العمل: '+esc(s.name||'')+' · الأوقات بتوقيت القاهرة</div></section>';
   h+='<div class="quick q2"><button class="btn pri" data-act="syncNow">زامن دلوقتي</button><button class="btn" data-act="syncLink">ربط جهاز تاني</button></div>';
-  h+='<section class="card"><h2>إزاي بيشتغل</h2><ul class="wl"><li>كل تعديل بيتحفظ على الجهاز فورًا، حتى من غير نت، وبيترفع أول ما النت يرجع.</li><li>الموبايل والكمبيوتر المربوطين بيشوفوا نفس البيانات.</li><li>مفيش حاجة بتتمسح نهائي: المحذوف بيتأرشف، وكل تعديل متسجل في سجل التغييرات على السحابة.</li><li>الدخول برابط ربط سري لكل جهاز (من غير باسورد). خلي الرابط معاك بس — اللي معاه الرابط يقدر يشوف ويعدّل.</li><li>نسخة كاملة (JSON + إكسيل) كل يوم 11 بالليل بتوقيت القاهرة على السحابة.</li></ul></section>';
+  h+='<section class="card"><h2>إزاي بيشتغل</h2><ul class="wl"><li>السحابة هي المكان الأساسي: كل حفظ بيترفع فورًا ويظهر لك «وصل السحابة ✓». لو مفيش نت بيتحفظ على الجهاز ويترفع أول ما النت يرجع (وفيه تنبيه فوق لحد ما يوصل).</li><li>لو تخزين الموبايل واقف لأي سبب، البرنامج بيفتح بياناتك من السحابة ويشتغل منها مباشرة.</li><li>الموبايل والكمبيوتر المربوطين بيشوفوا نفس البيانات.</li><li>مفيش حاجة بتتمسح نهائي: المحذوف بيتأرشف، وكل تعديل متسجل في سجل التغييرات على السحابة.</li><li>الدخول برابط ربط سري لكل جهاز (من غير باسورد). خلي الرابط معاك بس — اللي معاه الرابط يقدر يشوف ويعدّل.</li><li>نسخة كاملة (JSON + إكسيل) كل يوم 11 بالليل بتوقيت القاهرة على السحابة.</li></ul></section>';
   h+='<button class="btn ghost wide" data-act="syncUnlink">فصل الجهاز ده</button>';return h};
 VIEWS.backup=function(){const s=S();return '<div class="vh"><button class="btn sm ghost" data-go="#/more">رجوع</button><h2>النسخة الاحتياطية</h2><span></span></div>'+
   '<section class="card"><p>البيانات بتتحفظ على الجهاز وبتترفع على السحابة أول بأول (لو الجهاز مربوط)، والسحابة بتعمل نسخة كاملة كل يوم الساعة 11 بالليل بتوقيت القاهرة. وتقدر كمان تاخد نسخة في ملف بإيدك هنا.</p>'+
@@ -346,7 +363,7 @@ function openForm(spec){F=spec;F.d=JSON.parse(JSON.stringify(spec.rec));F.isNew=
 function closeForm(){const st=F&&F.staleRender;F=null;clearTimeout(DRAFT_T);Store.meta('draft',null).catch(()=>{});if(window.__needReload&&!window.__rl){window.__rl=1;setTimeout(()=>location.reload(),150)}if(st)setTimeout(render,0);$('#sheet').hidden=true;$('#sheet').innerHTML='';document.body.classList.remove('modal')}
 function drawForm(){const sc=$('#sheet').scrollTop;$('#sheet').innerHTML='<div class="sh"><div class="shb"><button class="btn sm ghost" data-act="fclose">إلغاء</button><h2>'+F.title+'</h2><button class="btn sm pri" data-act="fsave">حفظ</button></div>'+
   '<div class="shc"><div class="grid">'+F.body(F.d)+(!F.isNew&&LOGC.indexOf(F.coll)>=0&&F.d.edits&&F.d.edits.length?'<div class="f full">'+enote(F.d)+'</div>':'')+'</div><div id="fsum">'+(F.summary?F.summary(F.d):'')+'</div><div id="ferr"></div>'+
-  '<div class="actions a2"><button class="btn pri" data-act="fsave">حفظ</button>'+(!F.isNew&&F.del?'<button class="btn danger" data-act="fdel">حذف</button>':'<button class="btn ghost" data-act="fclose">إلغاء</button>')+'</div>'+(!F.isNew&&F.coll&&F.d.id?'<button class="btn ghost wide" data-act="fhist">سجل التعديلات</button>':'')+'</div></div>';$('#sheet').scrollTop=sc}
+  '<div class="actions a2"><button class="btn pri" data-act="fsave">حفظ</button>'+(!F.isNew&&F.del?'<button class="btn danger" data-act="fdel">حذف</button>':'<button class="btn ghost" data-act="fclose">إلغاء</button>')+'</div>'+(!F.isNew&&F.coll&&F.d.id?'<button class="btn ghost wide" data-act="fhist">سجل التعديلات</button>':'')+'</div></div>';$('#sheet').scrollTop=sc;if(F&&F.coll==='purchases')phStatus()}
 function liveSum(){if(F&&F.live)F.live(F.d);if(F&&F.summary)$('#fsum').innerHTML=F.summary(F.d);$('#ferr').innerHTML=''}
 function dateOk(v){return /^\d{4}-\d{2}-\d{2}$/.test(v||'')}
 function lineBox(title,arrP,cols,tpl,addTxt){const L=getP(F.d,arrP)||[];return '<div class="f full lines"><label>'+title+'</label>'+L.map((l,i)=>'<div class="ln">'+cols(l,i,arrP+'.'+i)+'<button type="button" class="x" data-ldel="'+arrP+'.'+i+'" aria-label="حذف">×</button></div>').join('')+'<button type="button" class="btn ghost wide" data-ladd="'+arrP+'" data-tpl=\''+esc(JSON.stringify(tpl))+'\'>'+addTxt+'</button></div>'}
@@ -357,14 +374,40 @@ function tmpCompute(c,rec){const D2={};E.COLLS.forEach(k=>D2[k]=D[k]);D2[c]=D[c]
 
 /* ----- النماذج ----- */
 const FORMS={};
-FORMS.purchase=function(rec){const s=S();rec=rec||{date:today(),no:nextNo('purchases'),varietyId:(D.varieties[0]||{}).id,factoryId:(D.factories[0]||{}).id,sackKg:s.sackKg||25,disc:''};
+/* ===== v1.4.0: نوع الشراء (خام جاهز بالشكاير / فراولة فريش للتصنيع) وصور كارتة الميزان ===== */
+const isFreshP=id=>{const p=get('purchases',id);return !!(p&&p.ptype==='fresh')};
+const freshRun=d=>{const L=(d.inputs||[]).filter(i=>i.purchaseId);return L.length>0&&L.every(i=>isFreshP(i.purchaseId))};
+function photosBox(d){const L=d.photos||[],act=L.filter(x=>!x.arch),arch=L.filter(x=>x.arch);
+  const one=(x,back)=>'<span class="ph'+(x.arch?' arch':'')+'"><button type="button" class="phb" data-ph="open" data-pid="'+esc(x.id)+'"><img src="'+esc(x.th)+'" alt="كارتة الميزان"></button>'+(back?'<button type="button" class="phx" data-ph="back" data-pid="'+esc(x.id)+'" aria-label="رجّع">↺</button>':'<button type="button" class="phx" data-ph="hide" data-pid="'+esc(x.id)+'" aria-label="إخفاء">×</button>')+'<small data-phst="'+esc(x.id)+'"></small></span>';
+  return '<div class="f full phbox"><label>صور كارتة الميزان</label><div class="phs">'+(act.length?act.map(x=>one(x)).join(''):'<span class="mut sm">لسه مفيش صور</span>')+'</div>'+
+    (L.length<ATT.MAXN?'<div class="quick q2"><button type="button" class="btn" data-ph="cam">📷 تصوير الكارتة</button><button type="button" class="btn" data-ph="pick">🖼 من المعرض</button></div>':'<div class="hint">وصلت للحد الأقصى ('+ATT.MAXN+' صورة)</div>')+
+    '<input type="file" id="phCam" accept="image/*" capture="environment" hidden><input type="file" id="phPick" accept="image/*" multiple hidden>'+
+    (arch.length?'<div class="hint">'+arch.length+' صورة مخفية (محفوظة في سجل التعديلات وعلى السحابة) <button type="button" class="btn sm ghost" data-ph="arch">'+(F&&F.showArch?'إخفاء':'إظهار')+'</button></div>'+(F&&F.showArch?'<div class="phs">'+arch.map(x=>one(x,true)).join('')+'</div>':''):'')+
+    '<div class="hint">الصور بتترفع على السحابة (خاصة، من غير رابط عام) وبتتضغط الأول. مش بتظهر في أي مستند للعميل أو المورد.</div></div>'}
+function phStatus(){if(!F||!window.ATT)return;document.querySelectorAll('[data-phst]').forEach(async el=>{const q=await ATT.isQueued(el.dataset.phst);el.textContent=q?(SYNC&&SYNC.enabled?'مستنية رفع':'على الجهاز بس'):'✓'})}
+function phViewer(id){const x=((F&&F.d.photos)||[]).find(y=>y.id===id);if(!x)return;let w=document.getElementById('phv');if(!w){w=document.createElement('div');w.id='phv';document.body.appendChild(w)}
+  w.innerHTML='<div class="phvb"><button type="button" class="btn sm" data-ph="close">إغلاق</button><span class="mut" id="phvm">بيحمّل الصورة كاملة…</span></div><img id="phvi" alt="كارتة الميزان" src="'+esc(x.th)+'">';w.hidden=false;
+  ATT.url(id).then(u=>{const i=document.getElementById('phvi');if(i){i.src=u;document.getElementById('phvm').textContent=(x.w||'')+'×'+(x.h||'')+' · '+(x.bytes?Math.round(x.bytes/1024)+' ك.ب':'')}}).catch(e=>{const m=document.getElementById('phvm');if(m)m.textContent=(e&&e.message||'تعذر فتح الصورة')+' — دي الصورة المصغرة'})}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-ph]');if(!b)return;const a=b.dataset.ph;
+  if(a==='cam'){document.getElementById('phCam').click();return}if(a==='pick'){document.getElementById('phPick').click();return}
+  if(a==='close'){const w=document.getElementById('phv');if(w){w.hidden=true;w.innerHTML=''}return}
+  if(!F)return;if(a==='open'){phViewer(b.dataset.pid);return}
+  if(a==='arch'){F.showArch=!F.showArch;drawForm();return}
+  if(a==='hide'){if(!await ask('تخفي الصورة دي من الفاتورة؟ مش بتتمسح: بتفضل محفوظة في سجل التعديلات وعلى السحابة وتقدر تظهرها تاني.'))return;const x=(F.d.photos||[]).find(y=>y.id===b.dataset.pid);if(x){x.arch=true;x.archAt=new Date().toISOString();drawForm()}return}
+  if(a==='back'){const x=(F.d.photos||[]).find(y=>y.id===b.dataset.pid);if(x){delete x.arch;delete x.archAt;drawForm()}}});
+document.addEventListener('change',async e=>{const el=e.target;if(el.id!=='phCam'&&el.id!=='phPick')return;const fl=Array.from(el.files||[]);el.value='';if(!F||F.coll!=='purchases'||!fl.length)return;
+  F.d.photos=F.d.photos||[];let k=0;for(const f of fl){if(F.d.photos.length>=ATT.MAXN){toast('وصلت للحد الأقصى للصور');break}
+    toast('بيضغط الصورة…');try{const ref=await ATT.add(f,{coll:'purchases',rec:F.d.id||''});F.d.photos.push(ref);k++}catch(err){toast('الصورة دي مش اتقرت — جرّب تاني')}}
+  if(k){drawForm();toast('اتضافت '+k+' صورة — هتتحفظ مع الفاتورة')}});
+FORMS.purchase=function(rec){const s=S();rec=rec||{date:today(),no:nextNo('purchases'),varietyId:(D.varieties[0]||{}).id,factoryId:(D.factories[0]||{}).id,sackKg:s.sackKg||25,disc:''};if(rec.ptype!=='fresh')rec=Object.assign({},rec,{ptype:''});
   return{title:rec.id?'فاتورة خام #'+rec.no:'فاتورة شراء خام',coll:'purchases',rec,del:true,
-  body:d=>fi('التاريخ','date',{date:1})+fi('رقم الفاتورة','no',{})+fs('المورد','supplierId',parties(['raw']).map(p=>[p.id,p.name]),{full:1,newType:'raw'})+fs('الصنف','varietyId',varOpts(),{newType:'variety'})+fs('المصنع (رايح فين)','factoryId',facOpts(),{newType:'factory'})+
+  prep:d=>{if(!d.ptype)delete d.ptype;if(d.ptype==='fresh'&&(d.sacks==null||String(d.sacks).trim()===''))delete d.sackKg;if(Array.isArray(d.photos)&&!d.photos.length)delete d.photos;return d},
+  body:d=>fseg('نوع الشراء','ptype',[['','خام جاهز (بالشكاير)'],['fresh','فراولة فريش للتصنيع']])+fi('التاريخ','date',{date:1})+fi('رقم الفاتورة','no',{})+fs('المورد','supplierId',parties(['raw']).map(p=>[p.id,p.name]),{full:1,newType:'raw'})+fs('الصنف','varietyId',varOpts(),{newType:'variety'})+fs('المصنع (رايح فين)','factoryId',facOpts(),{newType:'factory'})+
     sec('ميزان البسكول')+fi('رقم العربية','plate',{txt:1})+fi('رقم تذكرة الميزان','ticketNo',{txt:1})+fi('الوزن الصافي (كجم)','net',{u:'كجم',hint:'صافي تذكرة الميزان — الخصم بيتحسب عليه'})+fi('خصم الميزان المتفق عليه','disc',{u:'%',hint:'الافتراضي من حساب المورد، وتقدر تغيره للفاتورة دي'})+fi('سعر الكيلو','price',{u:'ج/كجم'})+
-    sec('الشكاير')+fi('عدد الشكاير','sacks',{})+fi('وزن الشيكارة','sackKg',{u:'كجم'})+fi('رقم لوت المورد / الجودة','lotNo',{txt:1,hint:'مثلًا FS-2611-01 — للربط مع برنامج الجودة'})+fi('ملاحظات','notes',{txt:1}),
+    (d.ptype==='fresh'?sec('داخل التصنيع')+'<div class="hint full">فراولة فريش للتصنيع: مفيش عدد شكاير. وزن العربية الصافي على الميزان (بعد خصم الميزان المتفق عليه في الحساب) هو الخام الداخل للتشغيلة، والتشغيلة بتطلّع الصادر والفرزة والهالك بالكيلو وكنسبة منه.</div>':sec('الشكاير')+fi('عدد الشكاير','sacks',{})+fi('وزن الشيكارة','sackKg',{u:'كجم'}))+fi('رقم لوت المورد / الجودة','lotNo',{txt:1,hint:'مثلًا FS-2611-01 — للربط مع برنامج الجودة'})+fi('ملاحظات','notes',{txt:1})+photosBox(d),
   summary:d=>{const net=Math.max(n(d.net),0),dd=n(d.disc),pk=net*(1-dd/100),amt=pk*n(d.price);const x=d.id&&C.P[d.id];
     return sumBox([['الصافي على الميزان',f0(net)+' كجم'],dd?['خصم '+f2(dd)+'% = '+f1(net-pk)+' كجم','قيمته '+f2((net-pk)*n(d.price))+' ج']:null,['الوزن المحاسب عليه',f1(pk)+' كجم'],['قيمة الفاتورة',f2(amt)+' ج','big'],
-      n(d.sacks)?['متوسط الشيكارة',f2(net/n(d.sacks))+' كجم (المسجل '+f2(n(d.sackKg))+')']:null,x&&x.trans?['نقل محمّل على الفاتورة',f2(x.trans)+' ج']:null,x?['المستخدم في تشغيلات',f0(x.used)+' كجم — باقي '+f0(net-x.used)]:null])},
+      d.ptype==='fresh'?['داخل التصنيع (وزن الميزان)',f0(net)+' كجم']:n(d.sacks)?['متوسط الشيكارة',f2(net/n(d.sacks))+' كجم (المسجل '+f2(n(d.sackKg))+')']:null,x&&x.trans?['نقل محمّل على الفاتورة',f2(x.trans)+' ج']:null,x?['المستخدم في تشغيلات',f0(x.used)+' كجم — باقي '+f0(net-x.used)]:null])},
   validate:d=>{const e=[];if(!dateOk(d.date))e.push('التاريخ مكتوب غلط (يوم/شهر/سنة)');if(!d.supplierId)e.push('اختار المورد');if(!d.varietyId)e.push('اختار الصنف');if(!d.factoryId)e.push('اختار المصنع');
     const net=n(d.net);if(String(d.net==null?'':d.net).trim()===''||!(net>0))e.push('الوزن الصافي لازم أكبر من صفر');if(n(d.disc)<0||n(d.disc)>=100)e.push('خصم الميزان من 0 لأقل من 100%');if(!(n(d.price)>0))e.push('سعر الكيلو لازم أكبر من صفر');
     ['net','disc','price','sacks','sackKg'].forEach(k=>{if(String(d[k]==null?'':d[k]).trim()!==''&&!isFinite(E.parse(d[k])))e.push('رقم مكتوب غلط في خانة '+k)});
@@ -522,18 +565,18 @@ FORMS.run=function(rec){const s=S();if(!rec){const v=D.varieties[0];rec={date:to
   if(rec.autoSup)syncAuto(rec);
   return{title:rec.id?'تشغيلة #'+rec.no:'تشغيلة جديدة',coll:'runs',rec,del:true,
   body:d=>{const avail=D.purchases.filter(p=>(C.P[p.id].remain>0.5||(d.inputs||[]).some(i=>i.purchaseId===p.id))&&(!d.varietyId||p.varietyId===d.varietyId)).map(p=>[p.id,purchLabel(p)+' — باقي '+f0(C.P[p.id].remain+((get('runs',d.id)||{inputs:[]}).inputs||[]).filter(i=>i.purchaseId===p.id).reduce((a,i)=>a+n(i.kg),0))]);
-    const by=!!d.yieldBySupplier;if(F)F.lastFac=d.factoryId;if(d.autoSup)syncAuto(d);
+    const by=!!d.yieldBySupplier;const FR=!by&&freshRun(d)&&!n(d.farzSacks);if(F)F.lastFac=d.factoryId;if(d.autoSup)syncAuto(d);
     return fi('التاريخ','date',{date:1})+fi('رقم التشغيلة','no',{})+fs('المصنع','factoryId',facOpts(),{newType:'factory'})+fs('الصنف','varietyId',varOpts(),{newType:'variety'})+
     sec('الخام الداخل (من فواتير الشراء)')+'<label class="chk full"><input type="checkbox" data-bool="yieldBySupplier"'+(by?' checked':'')+'> الإنتاج متسجل لكل مورد لوحده (كراتين وشكاير فرزة لكل سطر)</label>'+
     lineBox('','inputs',(l,i,p)=>lsel(p+'.purchaseId',avail,'الفاتورة')+lin(p+'.kg','كجم خام')+(by?lin(p+'.cartons','كراتين')+lin(p+'.farzSacks','شكاير فرزة'):''),{purchaseId:'',kg:''},'+ سطر خام')+
-    sec('الإنتاج')+(by?'':fi('عدد الكراتين','cartons',{}))+fi('وزن الكرتونة الصافي','cartonKg',{u:'كجم'})+(by?'':fi('شكاير الفرزة','farzSacks',{}))+fi('وزن شيكارة الفرزة','farzSackKg',{u:'كجم'})+(by?'':fi('فرزة سايبة (مش في شكاير)','farzExtraKg',{u:'كجم'}))+
+    sec('الإنتاج')+(FR?'<div class="hint full">خام فريش للتصنيع: الخام الداخل = وزن العربية على الميزان. اكتب الكراتين والفرزة بالكيلو، والهالك بيطلع لوحده (وزن العربية − النهائي − الفرزة) مع النسبة من وزن العربية.</div>':'')+(by?'':fi('عدد الكراتين','cartons',{}))+fi('وزن الكرتونة الصافي','cartonKg',{u:'كجم'})+(by||FR?'':fi('شكاير الفرزة','farzSacks',{}))+(FR?'':fi('وزن شيكارة الفرزة','farzSackKg',{u:'كجم'}))+(by?'':fi(FR?'الفرزة (كجم)':'فرزة سايبة (مش في شكاير)','farzExtraKg',{u:'كجم'}))+
     fi('سعر فرزة مؤقت (اختياري)','farzTemp',{u:'ج/كجم',hint:S().farzMethod==='joint'?'مش محتاجه بطريقة التوزيع بالوزن':farzHint(d)})+
     sec('المستلزمات المصروفة من المخزن')+supBox(d)+
     sec('تكاليف التشغيل')+costBox(d)+
     '<details class="full est"'+(F.openEst?' open':'')+'><summary data-act="toggleEst">التكلفة المقدرة للتشغيلة دي (تتعدل) — '+(d.est?f0(E.fcCalc(d.est).total)+' ج/طن':'')+'</summary><div class="grid">'+(d.est?estFields('est'):'')+'<button type="button" class="btn ghost wide full" data-act="estReset">رجّع تقدير الصنف</button></div></details>'+
     fi('ملاحظات','notes',{txt:1,full:1})},
   summary:d=>{const t=tmpCompute('runs',d),x=t.C.R[t.id];if(!x)return '';
-    return sumBox([['خام داخل',f0(x.rawKg)+' كجم'],['نهائي',f0(x.fin)+' كجم ('+f1(x.yieldFin)+'%)'],['فرزة',f0(x.farz)+' كجم ('+f1(x.yieldFarz)+'%)'],['هالك (الفرق)',f0(x.waste)+' كجم ('+f1(x.yieldWaste)+'%)'],['إجمالي التكلفة',f0(x.total)+' ج'],
+    const fr=freshRun(d);return sumBox([[fr?'خام داخل (وزن العربية)':'خام داخل',f0(x.rawKg)+' كجم'],[fr?'صادر (نهائي)':'نهائي',f0(x.fin)+' كجم ('+f1(x.yieldFin)+'%'+(fr?' من وزن العربية':'')+')'],['فرزة',f0(x.farz)+' كجم ('+f1(x.yieldFarz)+'%)'],['هالك (الفرق)',f0(x.waste)+' كجم ('+f1(x.yieldWaste)+'%)'],['إجمالي التكلفة',f0(x.total)+' ج'],
       ['تكلفة الطن الصادر',x.fin>0?f0(x.perTon)+' ج':'—','big']].concat(x.rows.map(s=>['• '+esc(s.name),f0(s.perTon)+' ج/طن'])).concat([x.cmp?['المقدر / الفرق',f0(x.cmp.eT)+' / '+(x.cmp.v>0?'+':'')+f0(x.cmp.v)]:null]))},
   validate:d=>{const e=[];if(!dateOk(d.date))e.push('التاريخ مكتوب غلط');if(!d.factoryId)e.push('اختار المصنع');if(!d.varietyId)e.push('اختار الصنف');
     const use={};(d.inputs||[]).forEach((l,i)=>{if(!l.purchaseId)e.push('سطر خام '+(i+1)+': اختار الفاتورة');if(!(n(l.kg)>0))e.push('سطر خام '+(i+1)+': الكمية');use[l.purchaseId]=(use[l.purchaseId]||0)+n(l.kg)});
@@ -546,7 +589,8 @@ FORMS.run=function(rec){const s=S();if(!rec){const v=D.varieties[0];rec={date:to
     const t=tmpCompute('runs',d),x=t.C.R[t.id];x.errs.forEach(m=>{if(!/الفاتورة مش موجودة|الكمية لازم/.test(m))e.push(m)});
     if(d.id&&C.R[d.id]){const o=C.R[d.id];if(x.fin+1e-6<o.soldFin)e.push('الإنتاج النهائي ('+f0(x.fin)+' كجم) أقل من المباع منه ('+f0(o.soldFin)+' كجم) — عدّل المبيعات الأول');if(x.farz+1e-6<o.soldFarz)e.push('الفرزة ('+f0(x.farz)+' كجم) أقل من المباع منها ('+f0(o.soldFarz)+' كجم)')}if(String(d.farzTemp==null?'':d.farzTemp).trim()!==''&&!(E.parse(d.farzTemp)>=0))e.push('السعر المؤقت مكتوب غلط');return e},
   confirm:d=>{const t=tmpCompute('runs',d);const w=t.C.warns.filter(x=>x.type==='issue'&&x.run===t.id);return w.length?'المستلزمات المصروفة أكتر من الرصيد:\n'+w.map(x=>'• '+name('items',x.item)+' من '+name('factories',x.loc)+': محتاج '+f0(x.need)+' والموجود '+f0(x.have)).join('\n')+'\nتحفظ برضه؟ (هيظهر في «محتاج مراجعة» لحد ما تسجل فاتورة الشراء أو التحويل)':''},
-  onChange:(d,p)=>{if(p==='varietyId'){const v=get('varieties',d.varietyId);if(v)ask('تحط التكلفة المقدرة بتاعة '+v.name+'؟').then(ok=>{if(ok&&F&&F.d===d&&d.varietyId===v.id){d.est=JSON.parse(JSON.stringify(v.est));drawForm()}})}
+  onChange:(d,p)=>{{const m=/^inputs\.(\d+)\.purchaseId$/.exec(p);const l=m&&d.inputs[+m[1]];if(l&&l.purchaseId&&isFreshP(l.purchaseId)&&(l.kg===''||l.kg==null)){const x=C.P[l.purchaseId];const mine=((get('runs',d.id)||{inputs:[]}).inputs||[]).filter(i=>i.purchaseId===l.purchaseId).reduce((a,i)=>a+n(i.kg),0);const other=(d.inputs||[]).filter(i=>i!==l&&i.purchaseId===l.purchaseId).reduce((a,i)=>a+n(i.kg),0);const av=x?Math.round((x.remain+mine-other)*100)/100:0;if(av>0)l.kg=av}}
+    if(p==='varietyId'){const v=get('varieties',d.varietyId);if(v)ask('تحط التكلفة المقدرة بتاعة '+v.name+'؟').then(ok=>{if(ok&&F&&F.d===d&&d.varietyId===v.id){d.est=JSON.parse(JSON.stringify(v.est));drawForm()}})}
     if(p==='factoryId'){(d.supplies||[]).forEach(l=>{if((!l.auto||l.ovr)&&(!l.locId||l.locId===(F&&F.lastFac)))l.locId=d.factoryId});if(F)F.lastFac=d.factoryId}
     {const m=/^costs\.(\d+)\.partyId$/.exec(p);if(m&&d.costs[+m[1]])d.costs[+m[1]].pset=true}
     if(d.autoSup&&(p==='factoryId'||p==='cartons'||p==='yieldBySupplier'||/^inputs\.\d+\.cartons$/.test(p)||/^supplies\.\d+\.itemId$/.test(p)))syncAuto(d)},
@@ -669,7 +713,10 @@ let DRAFT_T=null;
 function saveDraftNow(){clearTimeout(DRAFT_T);if(!F||!F.fk)return Promise.resolve();try{return Store.meta('draft',{at:new Date().toISOString(),fk:F.fk,fo:F.fo||{},title:F.title,d:JSON.parse(JSON.stringify(F.d))}).catch(()=>{})}catch(e){return Promise.resolve()}}
 function draftSoon(){clearTimeout(DRAFT_T);DRAFT_T=setTimeout(saveDraftNow,200)}
 ['input','change','click'].forEach(ev=>document.addEventListener(ev,e=>{if(F&&F.fk&&e.target&&e.target.closest&&e.target.closest('#sheet'))draftSoon()}));
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&F)saveDraftNow()});window.addEventListener('pagehide',()=>{if(F)saveDraftNow()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&F)saveDraftNow();
+  /* v1.4.0: آيفون بيقفل اتصال IndexedDB لما التطبيق يروح للخلفية أحيانًا — نفحصه ونفتحه تاني من غير ما نلمس البيانات */
+  if(document.visibilityState==='visible'){Store.health().then(async re=>{if(re&&!F)await reloadFromStore();paintBanner()}).catch(()=>{})}});
+window.addEventListener('beforeunload',e=>{const st=window.SYNC&&SYNC.state;if(st&&st.pending>0&&!Store.ok){e.preventDefault();e.returnValue=''}});window.addEventListener('pagehide',()=>{if(F)saveDraftNow()});
 async function restoreDraft(){let dr=null;try{dr=await Store.meta('draft')}catch(e){}if(!dr||!dr.fk||!FORMS[dr.fk]||!dr.d)return false;
   try{openForm(FORMS[dr.fk](JSON.parse(JSON.stringify(dr.d)),dr.fo||{}));F.d=JSON.parse(JSON.stringify(dr.d));F.fk=dr.fk;F.fo=dr.fo||{};drawForm();toast('رجعتلك اللي كنت بتكتبه في «'+(dr.title||'')+'» — لسه ماتحفظش');return true}catch(e){console.error(e);return false}}
 
@@ -677,11 +724,11 @@ const NUMBERED=['purchases','transports','payments','supplyIn','transfers','runs
 function commonErrs(d){const e=[];if(NUMBERED.indexOf(F.coll)>=0){const no=String(d.no==null?'':d.no).trim();if(!no)e.push('اكتب الرقم');else if(D[F.coll].some(x=>x.id!==d.id&&String(x.no==null?'':x.no).trim()===no))e.push('الرقم '+no+' متسجل قبل كده — كل رقم لازم يبقى مرة واحدة (الرقم المقترح '+nextNo(F.coll)+')')}
   const neg=[];(function walk(o,pth){if(Array.isArray(o))o.forEach((v,i)=>walk(v,pth+'.'+i));else if(o&&typeof o==='object')Object.keys(o).forEach(k=>{if(k==='est')return;walk(o[k],pth?pth+'.'+k:k)});else{const k=pth.split('.').pop();if(NUMK.indexOf(k)>=0&&String(o==null?'':o).trim()!==''){const v=E.parse(o);if(!isFinite(v))neg.push('رقم مكتوب غلط: «'+o+'»');else if(v<0)neg.push('مينفعش رقم بالسالب: «'+o+'»')}}})(d,'');
   return e.concat([...new Set(neg)])}
-async function saveForm(){let d=JSON.parse(JSON.stringify(F.d));const errs=commonErrs(d).concat(F.validate?F.validate(d):[]);
+async function saveForm(){{const wb=writeBlock();if(wb){await say(WB_MSG[wb]);return}}let d=JSON.parse(JSON.stringify(F.d));const errs=commonErrs(d).concat(F.validate?F.validate(d):[]);
   if(errs.length){$('#ferr').innerHTML='<div class="err"><b>مينفعش يتحفظ لحد ما تصلح:</b><ul>'+errs.map(e=>'<li>'+esc(e)+'</li>').join('')+'</ul></div>';$('#ferr').scrollIntoView({block:'center'});return}
   if(F.confirm){const m=F.confirm(d);if(m&&!await ask(m,{ok:'احفظ برضه',cancel:'رجوع'}))return}
-  if(F.prep)d=F.prep(d);delete d.mode;const after=F.after,coll=F.coll;const rec=await upsert(coll,d,true);closeForm();render();toast('اتحفظ');if(after)after(rec)}
-async function delForm(){const why=F.canDel?F.canDel(F.d):'';if(why){await say(why);return}if(!await ask('تمسح «'+F.title+'»؟ هيتنقل للأرشيف (المزيد ← الأرشيف) وتقدر ترجّعه.'))return;const c=F.coll,id=F.d.id;closeForm();await remove(c,id);toast('اتمسح')}
+  if(F.prep)d=F.prep(d);delete d.mode;const after=F.after,coll=F.coll;const rec=await upsert(coll,d,true);if(!rec){await say(WB_MSG[writeBlock()]||'مش قادر يحفظ');return}closeForm();render();toast('اتحفظ');if(after)after(rec);afterSave()}
+async function delForm(){const why=F.canDel?F.canDel(F.d):'';if(why){await say(why);return}if(!await ask('تمسح «'+F.title+'»؟ هيتنقل للأرشيف (المزيد ← الأرشيف) وتقدر ترجّعه.'))return;const c=F.coll,id=F.d.id;closeForm();await remove(c,id);toast('اتمسح');afterSave('اتأرشف')}
 /* ===== نوافذ داخل البرنامج (من غير prompt/confirm/alert — آيفون بيمنعهم أحياناً) ===== */
 function dlg(o){if(typeof window.__dlgAuto==='function'){const r=window.__dlgAuto(o);if(r!==undefined)return Promise.resolve(r)}
   return new Promise(res=>{let w=document.getElementById('dlg');if(!w){w=document.createElement('div');w.id='dlg';document.body.appendChild(w)}
@@ -732,7 +779,7 @@ async function doRestore(file){let j;try{j=JSON.parse(await file.text())}catch(e
   const list=[];E.COLLS.forEach(c=>(Array.isArray(j.data[c])?j.data[c]:[]).forEach(v=>list.push([c,Object.assign({},v,{updatedAt:t})])));
   if(!list.some(x=>x[0]==='settings'))list.push(['settings',Object.assign(E.seed().settings[0],{updatedAt:t})]);
   await Store.putMany(list);await reloadFromStore();if(window.SYNC)SYNC.kick(200);toast('اتسترجعت النسخة')}
-async function reloadFromStore(){ARC=null;D=await Store.loadAll(E.COLLS);if(!D.settings.length){const sd=E.seed();D.settings=sd.settings}await migrateFussgaTax();recompute();await migrate125();await migrate126();if(F){F.staleRender=true;return}render()}
+async function reloadFromStore(){ARC=null;D=(!Store.ok&&window.SYNC&&SYNC.state.okAt)?await memSeed():await Store.loadAll(E.COLLS);if(!D.settings.length){const sd=E.seed();D.settings=sd.settings}await migrateFussgaTax();recompute();await migrate125();await migrate126();if(F){F.staleRender=true;return}render()}
 
 /* ===== الأحداث ===== */
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-go],[data-act],[data-fset],[data-ladd],[data-ldel]');if(!t)return;
@@ -806,11 +853,20 @@ let MIG126=false;async function migrate126(){if(MIG126)return 0;MIG126=true;let 
 let MIGTAX=false;async function migrateFussgaTax(){if(MIGTAX)return 0;MIGTAX=true;let k=0;try{for(const p of (D.parties||[]).slice()){if(p.tax!=='448-166-970'&&p.tax!=='448166970')continue;const x=Object.assign({},p,{tax:'448-166-670'});await upsert('parties',x,true,'تصحيح رقم التسجيل الضريبي');k++}}finally{MIGTAX=false}
   if(k){recompute();if(!F)render()}return k}
 /* ===== البداية ===== */
-async function start(){await Store.init();let d=await Store.loadAll(E.COLLS);
+/* v1.4.0: شغالين من الذاكرة (التخزين واقف) وبياناتنا جاية من السحابة: نكمّل البذور الناقصة (مصانع/أصناف/مستلزمات…) في الذاكرة بس ومن غير رفع — إعدادات السحابة هي اللي بتكسب */
+async function memSeed(){const sd=E.seed();const have=await Store.loadAll(E.COLLS);const list=[];E.COLLS.forEach(c=>{if(c==='settings'&&have.settings.length)return;sd[c].forEach(v=>list.push([c,v]))});if(list.length)await Store.addMissing(list,{noOut:true,act:'seed'});return Store.loadAll(E.COLLS)}
+async function start(){await Store.init();
+  if(window.SYNC){try{await SYNC.boot()}catch(e){}}
+  let d=await Store.loadAll(E.COLLS),pulled=false;
+  /* الجهاز مربوط وفيه تخزين واقف أو فاضي (آيفون مسح تخزين الموقع مثلًا): نفتح البيانات من السحابة الأول قبل أي بذور (عشان إعدادات السحابة ما تتغطاش بإعدادات افتراضية أحدث) */
+  if(window.SYNC&&SYNC.enabled&&!SYNC.state.okAt&&(!Store.ok||!d.settings.length)){const m=$('#main');if(m)m.innerHTML='<div class="empty">بيفتح بياناتك من السحابة…</div>';try{await Promise.race([SYNC.run(),new Promise(r=>setTimeout(r,15000))])}catch(e){}d=await Store.loadAll(E.COLLS);pulled=!!(SYNC.state.okAt&&d.settings.length)}
   /* v1.2.9: نسخة كاملة على الجهاز قبل أي ترحيل بعد كل تحديث للبرنامج */
   let pv;try{pv=await Store.meta('appVer')}catch(e){}if(pv!==VER){try{await Store.snapshot(pv?'قبل التحديث من '+pv+' لـ '+VER:'أول فتح بالنسخة '+VER,VER)}catch(e){}}
   /* البيانات الأساسية بتتضاف بس لو مش موجودة — عمرها ما بتغطي تسجيل موجود */
-  if(!d.settings.length){const sd=E.seed();const list=[];E.COLLS.forEach(c=>sd[c].forEach(v=>list.push([c,v])));await Store.addMissing(list,{noOut:true,act:'seed'});d=await Store.loadAll(E.COLLS);if(!d.settings.length)d.settings=sd.settings}
+  const cloudOk=!!(window.SYNC&&SYNC.state.okAt);
+  if(!Store.ok&&!cloudOk){const sd=E.seed();E.COLLS.forEach(c=>{if(!d[c].length)d[c]=sd[c]})}/* عرض بس — مفيش أي كتابة في الذاكرة ولا السحابة */
+  else if(pulled||!Store.ok){d=await memSeed()}
+  else if(!d.settings.length){const sd=E.seed();const list=[];E.COLLS.forEach(c=>sd[c].forEach(v=>list.push([c,v])));await Store.addMissing(list,{noOut:true,act:'seed'});d=await Store.loadAll(E.COLLS);if(!d.settings.length)d.settings=sd.settings}
   D=d;await migrateFussgaTax();recompute();await migrate125();await migrate126();try{await Store.meta('appVer',VER)}catch(e){}render();await restoreDraft();document.body.classList.add('ready');window.__ready=true;
   if(window.SYNC&&!start.done){start.done=1;SYNC.on(()=>{syncPill();paintBanner();if(route().v==='cloud'&&!F&&!(document.activeElement&&document.activeElement.id==='joinCode'))render()});await SYNC.init(window.APP)}}
 window.APP={get F(){return F},editNotes,refRec,stmtNotes,reloadFromStore,get D(){return D},get C(){return C},S,get,name,statement,partyLabel,runLabel,balTxt,VER,esc,f0,f2,f1,f3,N,reload:start,upsert};
