@@ -69,6 +69,7 @@ await p.evaluate(()=>{location.hash='#/reports'});await p.waitForTimeout(300);
 ok('شاشة التقارير فيها الأزرار الثلاثة وخانة التاريخ',await p.$('[data-k="supBal"]').then(x=>!!x)&&await p.$('[data-k="prodBal"]').then(x=>!!x)&&await p.$('[data-k="yieldPct"]').then(x=>!!x)&&await p.$('[data-flt="rep.asof"]').then(x=>!!x));
 for(const k of ['supBal','prodBal','yieldPct']){await p.evaluate(()=>{window.__repReady=0});await p.click('[data-k="'+k+'"]');await p.waitForFunction(()=>window.__repReady>0,null,{timeout:15000}).catch(()=>{});
   const pages=await p.evaluate(()=>window.__repReady);const t=await p.$eval('#pages',e=>e.innerText);ok('تقرير '+k+' بيتفتح ('+pages+' صفحة) وفيه تاريخ بتوقيت القاهرة',pages>=1&&/بتوقيت القاهرة/.test(t),t.replace(/\s+/g,' ').slice(0,160));
+  const hw=await p.evaluate(()=>{const w=document.createElement('div');w.className='rp';w.style.cssText='position:fixed;left:-9999px;top:0';w.innerHTML='<div class="ph"><div>x</div><div class="dt">y</div></div>';document.body.appendChild(w);const r=Math.round(w.querySelector('.ph').getBoundingClientRect().width);w.remove();return r});ok('هيدر PDF بعرضه الكامل (مفيش تصادم مع كلاس صور الكارتة .ph) = '+hw,hw>=600);
   await p.evaluate(()=>RPT.close())}
 ok('مفيش أخطاء جافاسكريبت',!errs.length,errs.join(' | '));
 await b.close();const f=res.filter(r=>!r.pass).length;console.log(`\n${res.length-f}/${res.length} PASS (${WK?'webkit':'chromium'})`);process.exit(f?1:0);
