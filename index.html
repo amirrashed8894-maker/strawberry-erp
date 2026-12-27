@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<title>تكاليف الفراولة — الراشد</title>
-<meta name="theme-color" content="#111111">
+<title>الراشد ERP — الفراولة</title>
+<meta name="theme-color" content="#0b1f4b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="تكاليف الفراولة">
+<meta name="apple-mobile-web-app-title" content="الراشد ERP">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
@@ -240,13 +240,67 @@ table.t.cc tr.tt td{font-weight:800;border-top:1.5px solid #999}table.t.cc tr.g 
 #phv[hidden]{display:none}
 #phv img{max-width:100%;max-height:82vh;object-fit:contain}
 .phvb{padding:8px;display:flex;gap:10px;align-items:center;color:#fff}
+
+/* ===== v2.0: هوية الراشد — كحلي وبرتقالي وأخضر اللوجو، قايمة جانبية على الكمبيوتر ===== */
+:root{--ink:#101a33;--ink2:#3d4761;--mut:#68718a;--line:#dfe3ec;--bg:#f3f5f9;--card:#fff;--soft:#f3f5f9;--navy:#0b1f4b;--or:#d96f16;--gr:#1d7a37;--red:#b3261e}
+html,body{font-size:16px}
+#app{padding-top:0}
+.top{position:sticky;top:0;z-index:9;margin:0 -12px 12px;padding:calc(env(safe-area-inset-top) + 9px) 14px 9px;background:var(--navy);color:#fff}
+.top img{height:38px;border-radius:9px;background:#fff}.top h1{font-size:19px}.top h1 i{font-style:normal;font-weight:500;opacity:.8;direction:ltr;unicode-bidi:isolate}.top .sub{color:#b9c4dd}
+.top .tr{flex-direction:row;align-items:center;gap:8px}.top .ver{display:none}
+.top .syncp,.top .syncp.ok{background:rgba(255,255,255,.12);border:0;color:#fff;padding:7px 11px;max-width:40vw}.top .syncp.warn{background:var(--or);border:0;color:#fff}.top .syncp.off{background:none;border:1px dashed #8d9bbd;color:#dbe2f1}
+.fbtn{width:42px;height:42px;border:0;border-radius:12px;background:rgba(255,255,255,.12);padding:10px;cursor:pointer;flex:none}
+svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.fbtn svg{width:22px;height:22px;color:#fff;display:block}
+nav#nav{border-top:1px solid var(--line);padding:5px 5px calc(env(safe-area-inset-bottom) + 5px)}
+nav#nav button{display:flex;flex-direction:column;align-items:center;gap:1px;font-size:12px;font-weight:600;padding:6px 1px;min-height:52px;cursor:pointer}nav#nav svg{width:24px;height:24px}
+nav#nav button[data-go="#/more"] svg{stroke-width:3.2}nav#nav button.dsk{display:none}nav#nav button.on{background:none;color:var(--navy);font-weight:800}nav#nav button.on svg{stroke:var(--or);stroke-width:2.1}
+.card{border-radius:14px;padding:16px}.card h2{font-size:17px}
+.btn{border-color:var(--navy);color:var(--navy);border-width:1px;border-radius:11px}.btn.pri{background:var(--navy);color:#fff}.btn.ghost{border-color:#c5ccdb;color:var(--ink2)}.btn.danger{border-color:var(--red);color:var(--red)}
+.btn:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #8fb0ff;outline-offset:1px}
+.quick .btn{min-height:50px;font-size:16px}
+.kpi{text-align:start;padding:11px 12px}.kpi>b{font-size:19px;overflow-wrap:anywhere}.kpi>span{font-size:13px;font-weight:600}.kpi>em{font-size:12.5px;font-weight:500;color:var(--mut)}
+.seg{background:#e4e8f1}.seg button.on{color:var(--navy)}.seg.in2{background:#e9ecf3}
+.row{border-radius:13px}.row .amt{font-size:17px;color:var(--navy)}.row:active{background:#f7f9fd}
+table.t th{border-bottom-color:var(--navy)}table.t tr.tt td{border-top-color:var(--navy)}
+.warnbox,.err,.fsum{border-color:#c9d0df;border-width:1px}.warnbox{background:#fff7ee;border-color:#efc79f}.err{background:#fdf0ef;border-color:#e3aca8}.notice{background:#fff7ee;border:1px solid #efc79f}
+.fsum>div.big b{color:var(--navy)}.tag{border-color:var(--or);color:#a9500a;border-width:1px}
+.f .in:focus-within{border-color:var(--navy)}.shb{background:#fff}#toast{background:var(--navy);max-width:88vw}
+.radio input,.chk input{accent-color:var(--navy)}
+.bnr{margin:0 0 12px}.red{color:var(--red);font-weight:700}
+.pipe{display:flex;gap:8px;overflow-x:auto;margin:0 -12px 12px;padding:2px 12px 4px;scrollbar-width:none}.pipe::-webkit-scrollbar{display:none}
+.stp{flex:1 0 124px;font:inherit;text-align:start;background:var(--navy);color:#fff;border:0;border-radius:14px;padding:12px;cursor:pointer;display:grid;grid-template-columns:auto 1fr;gap:0 6px;align-items:baseline}
+.stp svg{width:24px;height:24px;stroke:#ffb574;grid-column:1/-1;margin-bottom:5px}.stp span{grid-column:1/-1;font-size:12.5px;line-height:1.4;color:#c9d3ea;min-height:35px}.stp b{font-size:26px;font-weight:800;line-height:1.2}.stp em{font-style:normal;font-size:13px;color:#c9d3ea}
+.next{background:#e9f5ec;border:1px solid #b5d9bf;border-radius:14px;padding:12px 14px;margin-bottom:12px}.next p{margin:0 0 8px;font-weight:700;font-size:15px}.next>div{display:flex;gap:8px}.next .btn.pri{background:var(--gr);border-color:var(--gr)}
+.two{display:grid;gap:0}
+.agh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}.agh h2{margin:0}.sw{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700;min-height:44px}.sw input{width:22px;height:22px;accent-color:var(--gr)}
+.agr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-bottom:10px}.agr span{font-size:14px;color:var(--ink2)}.agr>b{font-size:22px;color:var(--navy);flex:1}.agr>b .num{font-size:inherit;color:inherit}.agr>span{width:100%}
+.ag.off .agr>b,.ag.off .agh h2{color:var(--mut)}.ag .quick{margin:10px 0 0}.ck{cursor:pointer}
+.chips{display:flex;gap:6px;overflow-x:auto;margin:0 -12px 12px;padding:0 12px 2px;scrollbar-width:none}.chips button{flex:none;font:inherit;font-size:14px;font-weight:600;border:1px solid var(--line);background:#fff;color:var(--ink2);border-radius:22px;padding:8px 13px;min-height:44px;cursor:pointer}.chips button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.tk>div{width:100%}.tkh{display:flex;justify-content:space-between;align-items:center;gap:8px}.sts{font-size:12.5px;font-weight:700;border-radius:20px;padding:2px 11px;background:#e9ecf3;color:var(--ink2);white-space:nowrap}.s-sail{background:#e3ebfb;color:#173f91}.s-arr{background:#fdeeda;color:#8a4306}.s-done{background:#e2f3e6;color:#155c29}
+.tk .bar{display:flex;gap:4px;margin:8px 0 5px}.tk .bar i{flex:1;height:5px;border-radius:3px;background:#e4e8f1}.tk .bar i.f{background:var(--gr)}
+.stg button{padding:10px 4px;font-size:14px}.findq{width:100%;font:inherit;font-size:17px;border:1.5px solid #c5ccdb;border-radius:13px;padding:13px 15px;margin-bottom:12px;background:#fff;color:var(--ink)}
+.f input[data-p*=".trk."].txt{font-size:16px}
+@media(max-width:599px){.sum .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.sum .kpis>:last-child:nth-child(odd){grid-column:1/-1}.ag .kpi{padding:9px 8px}.ag .kpi>b{font-size:16px}}
+@media(min-width:600px){.quick.q4{grid-template-columns:repeat(4,1fr)}.kpis.k3d{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:1000px){
+ #app{max-width:none;margin:0;margin-inline-start:226px;padding:0 28px 40px}.top{margin:0 -28px 18px;padding:12px 28px}.top .brand{visibility:hidden}.top .ver{display:block;color:#b9c4dd;border-color:#42527c}
+ #main,#bnr{max-width:1180px;margin-inline:auto}
+ nav#nav{top:0;bottom:0;right:0;left:auto;width:226px;display:flex;flex-direction:column;gap:3px;background:var(--navy);border:0;padding:84px 12px 16px;overflow:auto;z-index:11}
+ nav#nav:before{content:'الراشد ERP';position:absolute;top:22px;right:22px;color:#fff;font-size:21px;font-weight:800}nav#nav:after{content:'فراولة ومجمدات';position:absolute;top:52px;right:22px;color:#b9c4dd;font-size:12.5px}
+ nav#nav button,nav#nav button.dsk{display:flex;flex-direction:row;gap:11px;justify-content:flex-start;font-size:15px;color:#c9d3ea;padding:10px 12px;min-height:46px;flex:none}nav#nav button.on{color:#c9d3ea;font-weight:600}nav#nav button.on svg{stroke:currentColor;stroke-width:1.7}
+ nav#nav button:hover{background:rgba(255,255,255,.07)}nav#nav button.son{background:rgba(255,255,255,.13);color:#fff;font-weight:800}nav#nav button.son svg{stroke:#ffb574}
+ .two{grid-template-columns:1fr 1fr;gap:14px;align-items:start}.list{display:grid;grid-template-columns:1fr}.menu,.tks{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pipe{margin:0 0 14px;padding:0}.chips{margin:0 0 12px;padding:0}
+ .sh{max-width:1000px}.shc>.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.btn.add,.btn.wide{max-width:none}#toast{bottom:30px}.kpis.k2:not(.k3d){grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media print{#app{margin:0}.top{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <div id="app">
  <header class="top">
-  <div class="brand"><img src="icon-192.png" alt=""><div><h1>تكاليف الفراولة</h1><div class="sub">شركة الراشد للتجارة</div></div></div>
-  <div class="tr"><button class="syncp off" id="sync" data-go="#/cloud">☁</button><span class="ver" id="ver"></span></div>
+  <div class="brand"><img src="icon-192.png" alt=""><div><h1>الراشد <i>ERP</i></h1><div class="sub">فراولة ومجمدات</div></div></div>
+  <div class="tr"><button class="fbtn" data-go="#/find" aria-label="بحث"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></svg></button><button class="syncp off" id="sync" data-go="#/cloud">☁</button><span class="ver" id="ver"></span></div>
  </header>
  <div id="bnr"></div>
  <main id="main"><div class="empty">بيحمّل…</div></main>

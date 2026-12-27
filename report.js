@@ -110,7 +110,7 @@ BUILD.stmt=function(o){const app=A(),p=app.get('parties',o.id);if(!p)return null
   b.push(T('الحركات',th(['م','التاريخ','المستند','رقم','البيان','مدين','دائن','الرصيد']),R,tr([td(''),td(''),td('الإجمالي'),td(''),td(rows.length+' حركة + رصيد أول المدة'),td(f2(dr+(open>0?open:0)),'v'),td(f2(cr+(open<0?-open:0)),'v'),td(amt(close),'v b')],'tt'),'sm st'));
   b.push(H(bd('<div class="rwords"><b>الرصيد الختامي بالحروف:</b> '+(Math.abs(close)<0.005?'صفر — الحساب متسدد':moneyWords(close)+' — '+(close>0?(cust?'مستحق لشركة الراشد للتجارة على العميل':'مستحق لشركة الراشد للتجارة عند المورد'):(cust?'مستحق للعميل على شركة الراشد للتجارة':'مستحق للمورد على شركة الراشد للتجارة')))+'</div>')));
   b.push(H(note('مدين = عليه (مستحق لشركة الراشد)، دائن = له (مستحق على شركة الراشد). المبالغ بالجنيه المصري؛ الحركات بالدولار متحولة بالسعر المسجل في كل حركة. التواريخ يوم/شهر/سنة.')));
-  return{title:'كشف حساب '+(cust?'عميل':'مورد')+' — '+esc(p.name),meta:per(o.from,o.to),blocks:b,file:'statement-'+(cust?'customer':'supplier')}};
+  return{title:'كشف حساب '+(cust?'عميل':p.type==='agent'?'مندوب':'مورد')+' — '+esc(p.name),meta:per(o.from,o.to),blocks:p.type==='agent'?JSON.parse(JSON.stringify(b).replace(/للمورد/g,'للمندوب').replace(/عند المورد/g,'عند المندوب')):b,file:'statement-'+(cust?'customer':'supplier')}};
 
 /* ===== فاتورة البيع (للعميل) — من غير أي إشارة لتعديل، ولا تكلفة ولا تشغيلات ===== */
 BUILD.inv=function(o){const app=A(),s=app.get('sales',o.id);if(!s)return null;const x=app.C.SL[s.id];if(!x)return null;const p=app.get('parties',s.customerId)||{};const b=[];
@@ -119,9 +119,9 @@ BUILD.inv=function(o){const app=A(),s=app.get('sales',o.id);if(!s)return null;co
     ['العملة',usd?'دولار أمريكي (USD)':'جنيه مصري'],x.cont?['عدد الحاويات',String(x.nCont)]:null,['إجمالي الكمية',x.kind==='export'?f3(x.tons)+' طن ('+f0(x.kg)+' كجم)':f0(x.kg)+' كجم']])));
   b.push(H(boxes([['إجمالي الفاتورة',money(x.amount),usd&&x.rate?'المعادل بالجنيه '+f2(x.rev)+' ج — سعر الدولار '+f2(x.rate):'',1],x.cont?['عدد الحاويات',String(x.nCont)]:['عدد السطور',String(x.lines.length)],['إجمالي الكمية',x.kind==='export'?f3(x.tons)+' طن':f0(x.kg)+' كجم'],['التاريخ',E.dmy(s.date)]])));
   let head,rows,foot;
-  if(x.cont){head=th(['م','رقم الحاوية','رقم البوليصة','الكمية (طن)','الكمية (كجم)','سعر الكيلو','القيمة']);
-    rows=x.lines.map((l,i)=>tr([td(i+1,'v c'),td(esc(l.cont||'—'),'c'),td(esc(l.bl||'—'),'c'),td(f3(l.tons),'v'),td(f0(l.kg),'v'),td(pr(l.price),'v'),td(money(l.amount),'v')]));
-    foot=tr([td(''),td('الإجمالي — '+E.contN(x.nCont)),td(''),td(f3(x.tons),'v b'),td(f0(x.kg),'v'),td(''),td(money(x.amount),'v b')],'tt')}
+  if(x.cont){head=th(['م','رقم الحاوية','رقم البوليصة','الكمية (طن)','الكمية (كجم)','سعر الكيلو','سعر الطن','القيمة']);
+    rows=x.lines.map((l,i)=>tr([td(i+1,'v c'),td(esc(l.cont||'—'),'c'),td(esc(l.bl||'—'),'c'),td(f3(l.tons),'v'),td(f0(l.kg),'v'),td(pr(l.price),'v'),td(money(l.price*1000),'v b'),td(money(l.amount),'v')]));
+    foot=tr([td(''),td('الإجمالي — '+E.contN(x.nCont)),td(''),td(f3(x.tons),'v b'),td(f0(x.kg),'v'),td(''),td(''),td(money(x.amount),'v b')],'tt')}
   else if(x.kind==='export'){head=th(['م','البيان','كراتين','الكمية (كجم)','سعر الطن','القيمة']);
     rows=x.lines.map((l,i)=>tr([td(i+1,'v c'),td('إنتاج فراولة مجمدة'),td(f0(l.cartons),'v'),td(f0(l.kg),'v'),td(money(l.price),'v'),td(money(l.amount),'v')]));
     foot=tr([td(''),td('الإجمالي'),td(f0(x.lines.reduce((a,l)=>a+l.cartons,0)),'v'),td(f0(x.kg),'v b'),td(''),td(money(x.amount),'v b')],'tt')}
@@ -363,6 +363,40 @@ BUILD.yieldPct=function(o){const app=A(),D=app.D,C=app.C;const sel=o.id&&o.id!==
     if(!x.bySup)b.push(H(note('الصادر والفرزة متوزعين على الموردين بنسبة الخام لأنهم مش متسجلين لكل مورد.')))}
   b.push(H(note('كل النسب من وزن الخام الداخل للتشغيلة (خام جاهز: كجم الفواتير المصروفة؛ فريش للتصنيع'+(nf?' ('+nf+' تشغيلة)':'')+': صافي وزن العربية على الميزان). الهالك = الخام − الصادر − الفرزة، وصادر + فرزة + هالك = 100%.')));
   return{title:'نسب الفرزة والهالك — '+(sel?'تشغيلة #'+runs[0].no:'كل التشغيلات'),meta:sel?app.runLabel(runs[0]):runs.length+' تشغيلة',blocks:b,file:'yieldPct'}};
+/* ===== v2.0: عمولات الشراء، متابعة الحاويات، التحصيل، كشف بالدولار، والتقارير المجمعة ===== */
+BUILD.comm=function(o){o=o||{};const app=A(),c=app.commData(o);if(!c.rows.length&&!c.pays.length)return null;const ag=c.agents,S=k=>ag.reduce((a,x)=>a+x[k],0),b=[];
+  b.push(H(boxes([['الباقي للمناديب',f2(S('bal'))+' ج','رصيد الحسابات لحد النهاردة',1],['العمولات في الفترة',f2(S('earned'))+' ج',c.rows.filter(r=>r.sum>0).length+' حاوية'],['المدفوع في الفترة',f2(S('paid'))+' ج']])));
+  b.push(T('ملخص لكل مندوب',th(['المندوب','العمولة الحالية للحاوية ج','عدد الحاويات','العمولات ج','المدفوع ج','الرصيد الباقي ج']),ag.map(a=>tr([td(esc(a.name)+(a.on?'':' <span class="flag">واقفة</span>')),td(f0(a.rate),'v'),td(f0(a.conts),'v'),td(f2(a.earned),'v'),td(f2(a.paid),'v'),td(f2(a.bal),'v b')])),tr([td('الإجمالي'),td(''),td(''),td(f2(S('earned')),'v'),td(f2(S('paid')),'v'),td(f2(S('bal')),'v b')],'tt'),'sm'));
+  if(c.rows.length)b.push(T('العمولات لكل حاوية',th(['م','التاريخ','الفاتورة','الحاوية'].concat(ag.map(a=>esc(a.name)+' ج')).concat(['الإجمالي ج'])),c.rows.map((r,i)=>tr([td(i+1,'v c'),td(E.dmy(r.date),'v'),td(esc(r.inv)),td(esc(r.cont))].concat(ag.map(a=>td(r.by[a.id]?f0(r.by[a.id]):'—','v'))).concat([td(f0(r.sum),'v b')]))),tr([td(''),td(''),td('الإجمالي'),td(c.rows.length+' حاوية')].concat(ag.map(a=>td(f0(a.earned),'v'))).concat([td(f0(S('earned')),'v b')]),'tt'),'sm'));
+  if(c.pays.length)b.push(T('الدفعات للمناديب',th(['التاريخ','المندوب','الطريقة','المرجع','المبلغ ج']),c.pays.map(p=>tr([td(E.dmy(p.date),'v'),td(esc(app.name('parties',p.partyId))),td(p.method==='transfer'?'تحويل':'كاش'),td(esc(p.ref||'')),td(f2((p.dir==='in'?-1:1)*n(p.amount)*(p.cur==='USD'?n(p.rate):1)),'v')])),'','sm'));
+  b.push(H(note('العمولة بتتحسب لكل حاوية وقت عمل فاتورة البيع، وبالقيمة اللي كانت متسجلة ساعتها. تغيير القيمة بيمشي على الفواتير الجديدة بس.')));
+  return{title:'عمولات الشراء',meta:per(o.from,o.to),blocks:b,file:'commissions'}};
+BUILD.track=function(){const app=A(),L=app.trackRows();if(!L.length)return null;const G=app.STG,c=k=>L.filter(z=>z.st===k).length,d=v=>v?E.dmy(v):'—';
+  return{title:'متابعة الحاويات',meta:L.length+' حاوية',file:'track',blocks:[H(boxes([['قبل الإبحار',String(c('')+c('load')+c('port')),'',1],['في البحر',String(c('sail'))],['وصلت',String(c('arr'))],['اتسلمت',String(c('done'))]])),
+    T('الحاويات',th(['الحاوية / البوليصة','الفاتورة / العميل','طن','الحالة','الخط / الباخرة','الإبحار','الوصول','المستندات']),L.map(z=>tr([td(esc(z.cont)+(z.bl?'<br>'+esc(z.bl):'')),td(esc(z.inv)+'<br>'+esc(z.cust)),td(f3(z.tons),'v'),td(G[z.st]||'لسه ما اتسجلتش'),td(esc([z.t.line,z.t.vessel].filter(Boolean).join(' / ')||'—')+(z.t.book?'<br>'+esc(z.t.book):'')),td(d(z.t.etd),'v'),td(d(z.t.eta),'v'),td(d(z.t.docs)+(z.t.awb?'<br>'+esc(z.t.awb):''),'v')])),'','xs')]}};
+BUILD.dues=function(){const app=A(),R=app.duesRows();if(!R.length)return null;const op=R.filter(z=>z.rest>0.5),s=(L,k)=>L.reduce((a,z)=>a+z[k],0),lt=op.filter(z=>z.late>0),b=[];
+  b.push(H(boxes([['لسه ما اتحصلش',f2(s(op,'rest'))+' ج',op.length+' مستند',1],['متأخر عن ميعاده',f2(s(lt,'rest'))+' ج',lt.length+' فاتورة'],['اتحصل',f2(s(R,'paid'))+' ج']])));
+  b.push(T('المستحق لكل فاتورة',th(['الفاتورة','العميل','التاريخ','الميعاد','القيمة ج','المحصل ج','الباقي ج','الباقي $','تأخير']),R.map(z=>tr([td(esc(z.inv)),td(esc(z.cust)),td(z.date?E.dmy(z.date):'—','v'),td(z.due?E.dmy(z.due):'—','v'),td(f2(z.amt),'v'),td(f2(z.paid),'v'),td(f2(z.rest),'v b'),td(z.usd>0.005?f2(z.usd):'—','v'),td(z.late?z.late+' يوم':'—','v')])),tr([td('الإجمالي'),td(''),td(''),td(''),td(f2(s(R,'amt')),'v'),td(f2(s(R,'paid')),'v'),td(f2(s(R,'rest')),'v b'),td(''),td('')],'tt'),'xs'));
+  b.push(H(note('التحصيلات بتقفل أقدم مستحق الأول. الباقي بالدولار بسعر الدولار المسجل في الفاتورة.')));return{title:'التحصيل — المستحق على العملاء',meta:'حتى '+E.dmy(E.cairoIso()),blocks:b,file:'dues'}};
+/* كشف العميل بالدولار: الفاتورة والتحصيل الدولار بقيمتهم الأصلية، والجنيه بيتحول بسعر الدولار في الإعدادات ومتعلّم */
+BUILD.stmtUsd=function(o){const app=A(),p=app.get('parties',o.id);if(!p)return null;const dr0=n(app.S().usdRate)||1;let conv=false;
+  const E1=(app.C.L[p.id]||[]).map(e=>{const s=e.dr-e.cr;let v,q='';
+    if(e.kind==='sale'){const x=app.C.SL[e.ref];if(x.cur==='USD')v=x.amount;else{v=s/dr0;q='*'}}
+    else if(e.kind==='payment'){const y=app.get('payments',e.ref);if(y.cur==='USD')v=(y.dir==='in'?-1:1)*n(y.amount);else{v=s/dr0;q='*'}}
+    else if(e.kind==='open'&&e.usd){v=(e.dr?1:-1)*n(p.open)}else{v=s/dr0;q='*'}
+    if(q)conv=true;return Object.assign({},e,{v,q})});
+  let open=0;const L=[];E1.forEach(e=>{const d=e.date||'';if(o.from&&d<o.from){open+=e.v;return}if(o.to&&d>o.to)return;L.push(e)});if(!L.length&&!open)return null;
+  let bal=open,dr=0,cr=0;const W=v=>f2(Math.abs(v))+(Math.abs(v)<0.005?'':v>0?' عليه':' له');const R=o.from?[tr([td(''),td('رصيد منقول'),td('قبل '+E.dmy(o.from)),td(''),td(''),td(W(open),'v')],'g')]:[];
+  L.forEach(e=>{bal+=e.v;if(e.v>0)dr+=e.v;else cr-=e.v;const x=e.kind==='sale'&&app.C.SL[e.ref],inf=x?(x.cont?(x.invNo?'فاتورة '+esc(x.invNo)+' — ':'')+E.contN(x.nCont)+' — '+f3(x.tons)+' طن':f0(x.kg)+' كجم'):esc(e.kind==='payment'?(app.get('payments',e.ref).ref||e.doc):(e.doc||''));
+    R.push(tr([td(E.dmy(e.date),'v'),td(esc(e.doc||'')),td(inf+(e.q?' '+e.q:'')),td(e.v>0?f2(e.v):'','v'),td(e.v<0?f2(-e.v):'','v'),td(W(bal),'v')]));
+    if(x&&x.cont)x.lines.forEach((l,i)=>{const pr=x.cur==='USD'?l.price:l.price/dr0;R.push(tr([td(''),tdc((i+1)+'. حاوية '+esc(l.cont||'—')+(l.bl?' · بوليصة '+esc(l.bl):'')+' · '+f3(l.tons)+' طن · سعر الطن $'+f2(pr*1000)+' · القيمة $'+f2(pr*l.kg),4,'d'),td('')],'sub'))})});
+  return{title:'كشف حساب بالدولار — '+esc(p.name),meta:per(o.from,o.to),file:'statement-usd',blocks:[H(infoGrid([['اسم الحساب','<b>'+esc(p.name)+'</b>'],['عملة الكشف','دولار أمريكي'],p.nameEn?['Customer',esc(p.nameEn)]:null,['تاريخ الإصدار',E.dmy(E.cairoIso())]])),H(boxes([['الرصيد الختامي','$'+f2(Math.abs(bal)),Math.abs(bal)<0.005?'متسدد':bal>0?'مستحق لنا على العميل':'مستحق للعميل علينا',1],['الفواتير','$'+f2(dr)],['التحصيلات','$'+f2(cr)]])),
+    T('الحركات',th(['التاريخ','المستند','البيان','مدين $','دائن $','الرصيد $']),R,tr([td(''),td('الإجمالي'),td(''),td(f2(dr),'v'),td(f2(cr),'v'),td(W(bal),'v b')],'tt'),'sm'),
+    H(bd('<div class="rwords"><b>الرصيد بالحروف:</b> '+(Math.abs(bal)<0.005?'صفر — الحساب متسدد':moneyWords(bal,'USD'))+'</div>'))].concat(conv?[H(note('* حركة بالجنيه اتحولت بسعر '+f2(dr0)+' ج للدولار (سعر الإعدادات).'))]:[])}};
+BUILD.all=function(o){o=o||{};const app=A(),D=app.D,p={from:o.from,to:o.to},b=[],list=[];const add=(k,q)=>{let d=null;try{d=BUILD[k](Object.assign({},p,q||{}))}catch(e){console.error(k,e)}if(!d)return;list.push(d.title);b.push({brk:1});b.push(H('<div class="chd"><b>'+d.title+'</b><span>'+d.meta+'</span></div>'));d.blocks.forEach(x=>b.push(x))};
+  add('profitSum');add('comm');add('track');add('dues');D.parties.filter(x=>(app.C.L[x.id]||[]).length).sort((x,y)=>x.type.localeCompare(y.type)).forEach(x=>{add('stmt',{id:x.id});if(x.type==='export')add('stmtUsd',{id:x.id})});add('stock');add('supBal');add('prodBal');add('yieldPct',{id:'all'});add('costDet');
+  if(!list.length)return null;const m={};list.forEach(t=>m[t]=1);
+  b.unshift(T('محتويات الملف',th(['م','التقرير']),Object.keys(m).map((t,i)=>tr([td(i+1,'v c'),td(t)])),'','sm'));return{title:'التقارير المجمعة',meta:per(o.from,o.to),blocks:b,file:'all-reports'}};
 function shell(doc){const d=new Date();return '<div class="rp"><img class="bg" src="img/page.jpg" alt=""><div class="ph"><div><h1>'+doc.title+'</h1><div class="meta">'+doc.meta+'</div></div><div class="dt num">'+E.dmy(E.cairoIso(d))+' '+E.cairoTime(d)+'<br><small>بتوقيت القاهرة</small></div></div><div class="pbody"></div>'+
   '<div class="sign"><img src="img/mark.jpg" alt=""><div><b>يعتمد: شركة الراشد للتجارة</b><span>الحسابات والتكاليف</span></div></div><div class="pno"></div></div>'}
 async function paginate(doc){const holder=document.createElement('div');holder.className='rhold';document.body.appendChild(holder);
